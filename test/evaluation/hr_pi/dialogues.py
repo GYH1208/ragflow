@@ -176,6 +176,7 @@ def launch(args):
         for p in (
             "api/channels/bootstrap.py",
             "api/db/services/hr_pi_service.py",
+            "api/db/services/hr_pi_tools.py",
             "api/db/services/dialog_service.py",
             "agent/hr_pi/server.mjs",
             "agent/hr_pi/protocol.mjs",

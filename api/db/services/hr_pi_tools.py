@@ -106,10 +106,16 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
     if directory and doc_ids is not None:
         return ToolResult(answer="本轮已限定到指定文档，无法展示整库目录。")
 
-    async def retrieve(target_docs, search_text=None):
+    idx = decision.get("source_index")
+    source = history.chunks[idx] if type(idx) is int and 0 <= idx < len(history.chunks) else None
+    if source and (source["dataset_id"] not in kb_ids or (doc_ids is not None and source["document_id"] not in doc_ids)):
+        source = None
+
+    async def retrieve(target_docs, search_text=None, *, target_kbs=None):
+        scope = target_kbs or kb_ids
         args = {
             "question": search_text or query or decision["question"],
-            "dataset_ids": kb_ids,
+            "dataset_ids": scope,
             "document_ids": target_docs or [],
             "page_size": min(50, max(1, dialog.top_n)),
             "top_k": dialog.top_k,
@@ -119,7 +125,7 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
         if dialog.rerank_id:
             args["rerank_id"] = dialog.rerank_id
         payload = await call("ragflow_retrieval", args)
-        rows = normalize_chunks(payload["chunks"], kb_ids, target_docs)
+        rows = normalize_chunks(payload["chunks"], scope, target_docs)
         if action == "retrieval" and ORDERING.search(decision["question"]) and not ALLOWANCE.search(decision["question"]):
             # Meal allowance clauses alone do not establish how to order a meal.
             rows = [r for r in rows if not ALLOWANCE.search(r["content_with_weight"]) or ORDERING.search(r["content_with_weight"])]
@@ -128,7 +134,11 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
     if action == "retrieval":
         question = decision["question"]
         chunks = await retrieve(doc_ids)
-        if not chunks and query and query != question:
+        # A selected source is a search hint only. Answers still require fresh, in-scope MCP evidence.
+        title = (source.get("document_name") or "").strip()[:512] if source else ""
+        if not chunks and title:
+            chunks = await retrieve([source["document_id"]], f"{title} {question}", target_kbs=[source["dataset_id"]])
+        elif not chunks and query and query != question:
             chunks = await retrieve(doc_ids, question)
         return ToolResult(chunks=chunks)
     if action == "list_knowledge_bases":
@@ -160,10 +170,6 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
             return ToolResult(answer="目录正在生成，可在本会话询问导出进度。", export=export)
         return ToolResult(answer="目录导出失败，请重新发起。")
 
-    idx = decision.get("source_index")
-    source = history.chunks[idx] if type(idx) is int and 0 <= idx < len(history.chunks) else None
-    if source and (source["dataset_id"] not in kb_ids or (doc_ids is not None and source["document_id"] not in doc_ids)):
-        source = None
     filename = (decision.get("filename") or "").strip()
     if source and not filename:
         doc = {"dataset_id": source["dataset_id"], "document_id": source["document_id"], "name": source.get("document_name", "")}

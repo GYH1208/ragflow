@@ -248,3 +248,60 @@ async def test_open_tools_selects_endpoint_for_authenticated_credential(monkeypa
         async with pi.open_tools(headers):
             pytest.fail("unexpected MCP session")
     assert observed == [(expected, next(iter(headers.values())))]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scope", [None, ["doc-new", "doc-previous"]])
+async def test_followup_retries_only_the_selected_authorized_document_after_empty_search(scope):
+    previous = {"id": "old", "dataset_id": "kb-a", "document_id": "doc-previous", "document_name": "访客车辆管理.pdf", "content": "旧内容"}
+    current = {"id": "new", "dataset_id": "kb-a", "document_id": "doc-previous", "content": "当前依据"}
+    calls = []
+
+    async def call(name, args):
+        assert name == "ragflow_retrieval"
+        calls.append(args)
+        if len(calls) == 1:
+            return {"chunks": []}
+        return {"chunks": [current, {**current, "id": "foreign", "dataset_id": "kb-b"}]}
+
+    dialog = SimpleNamespace(kb_ids=["kb-a", "kb-b"], top_n=3, top_k=10, rerank_id="", similarity_threshold=0.2, vector_similarity_weight=0.3)
+    plan = {"action": "retrieval", "question": "入场需要哪个凭证？", "source_index": 0}
+    result = await pi.execute_tools(call, plan, dialog, scope, pi.PiHistory([previous]), query="入场需要哪个凭证？,凭证")
+    assert len(calls) == 2 and calls[0]["document_ids"] == (scope or [])
+    assert calls[1]["dataset_ids"] == ["kb-a"] and calls[1]["document_ids"] == ["doc-previous"]
+    assert "访客车辆管理" in calls[1]["question"] and plan["question"] in calls[1]["question"]
+    assert [c["content_with_weight"] for c in result.chunks] == ["当前依据"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("index,docs", [(None, None), (1, None), (0, ["different"])])
+async def test_empty_new_topic_or_unavailable_source_never_reuses_private_history(index, docs):
+    previous = {"id": "old", "dataset_id": "kb", "document_id": "previous", "document_name": "上个业务.pdf"}
+    calls = []
+
+    async def call(name, args):
+        calls.append(args)
+        return {"chunks": []}
+
+    dialog = SimpleNamespace(kb_ids=["kb"], top_n=3, top_k=10, rerank_id="", similarity_threshold=0.2, vector_similarity_weight=0.3)
+    plan = {"action": "retrieval", "question": "新业务", "source_index": index}
+    result = await pi.execute_tools(call, plan, dialog, docs, pi.PiHistory([previous]))
+    assert not result.chunks
+    assert len(calls) == 1 and calls[0]["document_ids"] == (docs or [])
+
+
+@pytest.mark.asyncio
+async def test_first_hit_wins_without_retry_or_pinning_to_old_source():
+    previous = {"id": "old", "dataset_id": "kb", "document_id": "previous", "document_name": "旧流程.pdf"}
+    current = {"id": "new", "dataset_id": "kb", "document_id": "new-doc", "content": "新流程"}
+    calls = []
+
+    async def call(name, args):
+        calls.append(args)
+        return {"chunks": [current]}
+
+    dialog = SimpleNamespace(kb_ids=["kb"], top_n=3, top_k=10, rerank_id="", similarity_threshold=0.2, vector_similarity_weight=0.3)
+    plan = {"action": "retrieval", "question": "流程调整了吗？", "source_index": 0}
+    result = await pi.execute_tools(call, plan, dialog, None, pi.PiHistory([previous]), query="新流程")
+    assert len(calls) == 1 and calls[0]["document_ids"] == []
+    assert [c["doc_id"] for c in result.chunks] == ["new-doc"]

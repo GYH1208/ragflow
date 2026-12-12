@@ -146,6 +146,8 @@ def trace_calls(arm, trace):
                     raise
                 trace["action"] = result["action"]
                 trace["decision_question"] = result["question"]
+                if "source_index" in result:
+                    trace["source_index"] = result["source_index"]
                 return result
 
             @asynccontextmanager
@@ -155,6 +157,10 @@ def trace_calls(arm, trace):
                     async def observe_tool(name, arguments):
                         trace["tools"].append(name)
                         result = await call(name, arguments)
+                        if name == "ragflow_retrieval":
+                            trace.setdefault("retrievals", []).append(
+                                {"question": arguments["question"], "document_ids": arguments["document_ids"], "hits": len(result.get("chunks", []))}
+                            )
                         if name in {"ragflow_retrieval", "get_document_chunks"}:
                             trace.setdefault("evidence_ids", []).extend(row.get("id") for row in result.get("chunks", []))
                         return result
@@ -207,6 +213,8 @@ async def measure(case, arm, model, dialog, rep, *, messages=None, session_id=No
     except Exception as exc:  # noqa: BLE001 - Preserve every failed arm in the paired denominator and continue the replay.
         error = type(exc).__name__
     elapsed_ms = round((perf_counter() - started) * 1000, 2)
+    if arm == "baseline":
+        trace["baseline_queries"] = retriever.queries.copy()
     answer = "".join(visible)
     # A protocol/provider error or a bare "try again" gives the employee no substantive reply.
     if "**ERROR**" in answer or answer.strip() in UNAVAILABLE:
