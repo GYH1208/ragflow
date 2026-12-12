@@ -24,7 +24,7 @@ def grade(case, answer, refs):
     indices = [int(i) for i in CITATION.findall(answer)]
     evidence = [chunks[i].get("chunk_id") if i < len(chunks) else None for i in indices]
     rendered = CITATION.sub("", answer).replace(" ", "")
-    facts = all(re.search(pattern, rendered, re.I) for pattern in case["require"])
+    facts = all(re.search(pattern, rendered, re.IGNORECASE) for pattern in case["require"])
     cited = bool(evidence) and set(evidence) == {case["chunk"]}
     return {"fact_match": facts, "citation_match": cited, "cited_chunks": evidence}
 
@@ -46,7 +46,7 @@ async def worker(offset, shards, output):
             for arm in arms:
                 observed = {"fact_match": False, "citation_match": False, "cited_chunks": []}
 
-                def check(case, answer, refs):
+                def check(case, answer, refs, *, observed=observed):
                     observed.update(grade(case, answer, refs))
                     return observed["fact_match"] and observed["citation_match"]
 

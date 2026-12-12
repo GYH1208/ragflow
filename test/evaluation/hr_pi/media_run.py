@@ -83,52 +83,49 @@ def score(case, peer, store, trace):
     substantive = bool(usable) and not bool(PROVIDER_FAILURE.search(answer))
     history_owners = set(trace.get("history_senders", []))
     history_ok = history_owners <= {chat} and trace.get("history_received", False)
-    checks = dict(
-        answer=bool(re.search(case.text, answer, re.S)) and (substantive or (case.blocked and case.id == "mcp-source-mismatch")),
-        source=not case.source or cited_docs == [case.source],
-        images=images == ([case.image] if case.image else []),
-        files=files == ([case.file] if case.file else []),
-        routing=text_route and right_stream and media_route,
-        private_history=history_ok,
-        clean_final=not bool(INTERNAL.search(answer)),
-        final_ack=len(finals) == 1,
-    )
+    checks = {
+        "answer": bool(re.search(case.text, answer, re.DOTALL)) and (substantive or (case.blocked and case.id == "mcp-source-mismatch")),
+        "source": not case.source or cited_docs == [case.source],
+        "images": images == ([case.image] if case.image else []),
+        "files": files == ([case.file] if case.file else []),
+        "routing": text_route and right_stream and media_route,
+        "private_history": history_ok,
+        "clean_final": not bool(INTERNAL.search(answer)),
+        "final_ack": len(finals) == 1,
+    }
     if media and any(e["type"] == "image" for e in media):
         expected_hashes = [item["sha256"] for item in trace.get("mcp_images", [])]
         checks["mcp_to_wire_bytes"] = [e["sha256"] for e in media if e["type"] == "image"] == expected_hashes
-    return dict(
-        id=case.id,
-        actor=case.actor,
-        inbound_type="single",
-        inbound_request="req-" + case.id,
-        chat=chat,
-        question=case.question,
-        switches=case.switches,
-        expected=dict(media=requested, text=case.text, source=case.source, blocked=case.blocked),
-        answer=answer,
-        stored_answer=stored_answer,
-        retrieved_documents=docs,
-        cited_documents=cited_docs,
-        checks=checks,
-        passed=all(checks.values()),
-        trace=trace,
-        media=media,
-        placeholder_ms=next((e["elapsed_ms"] for e in texts if e["text"] == PLACEHOLDER), None),
-        first_text_ms=usable[0]["elapsed_ms"] if usable else None,
-        first_substantive_ms=usable[0]["elapsed_ms"] if substantive else None,
-        final_ms=finals[-1]["elapsed_ms"] if finals else None,
-        stream_request_ids=sorted({e["request"] for e in texts}),
-        stream_ids=sorted({e["stream"] for e in texts}),
-        frame_count=len(texts),
-    )
+    return {
+        "id": case.id,
+        "actor": case.actor,
+        "inbound_type": "single",
+        "inbound_request": "req-" + case.id,
+        "chat": chat,
+        "question": case.question,
+        "switches": case.switches,
+        "expected": {"media": requested, "text": case.text, "source": case.source, "blocked": case.blocked},
+        "answer": answer,
+        "stored_answer": stored_answer,
+        "retrieved_documents": docs,
+        "cited_documents": cited_docs,
+        "checks": checks,
+        "passed": all(checks.values()),
+        "trace": trace,
+        "media": media,
+        "placeholder_ms": next((e["elapsed_ms"] for e in texts if e["text"] == PLACEHOLDER), None),
+        "first_text_ms": usable[0]["elapsed_ms"] if usable else None,
+        "first_substantive_ms": usable[0]["elapsed_ms"] if substantive else None,
+        "final_ms": finals[-1]["elapsed_ms"] if finals else None,
+        "stream_request_ids": sorted({e["request"] for e in texts}),
+        "stream_ids": sorted({e["stream"] for e in texts}),
+        "frame_count": len(texts),
+    }
 
 
 async def evaluate(stack, options, output):
     from aiohttp import web
-    from mcp import ClientSession
-    from test.evaluation.hr_pi.replay import Model, ds, prepare, trace_calls
-    from test.evaluation.hr_pi.media_fixture import file_bytes, image_bytes
-    from test.evaluation.hr_pi.media_gateway import LocalGateway
+
     from api.channels.bootstrap import _make_chat_handler
     from api.channels.wecom import channel as wecom
     from api.db.services import hr_pi_service as pi
@@ -136,6 +133,10 @@ async def evaluate(stack, options, output):
     from api.db.services.conversation_service import ConversationService
     from api.db.services.file2document_service import File2DocumentService
     from common import settings
+    from mcp import ClientSession
+    from test.evaluation.hr_pi.media_fixture import file_bytes, image_bytes
+    from test.evaluation.hr_pi.media_gateway import LocalGateway
+    from test.evaluation.hr_pi.replay import Model, ds, prepare, trace_calls
     from test.evaluation.hr_pi.snapshot import Retriever
 
     model = Model(os.environ["HR_PI_MODEL_BASE_URL"], os.environ["HR_PI_MODEL_API_KEY"], os.environ["HR_PI_MODEL"])
@@ -175,7 +176,7 @@ async def evaluate(stack, options, output):
     ):
         stack.enter_context(patch.object(obj, method, replacement))
     stack.enter_context(patch.object(ds.settings, "retriever", Retriever(), create=True))
-    stack.enter_context(patch.dict(os.environ, dict(HR_PI_TENANT_ID=dialog.tenant_id, HR_PI_DIALOG_ID=dialog.id, HR_PI_ENABLED="1")))
+    stack.enter_context(patch.dict(os.environ, {"HR_PI_TENANT_ID": dialog.tenant_id, "HR_PI_DIALOG_ID": dialog.id, "HR_PI_ENABLED": "1"}))
     handler = _make_chat_handler(channel)
     finished = asyncio.Event()
 
@@ -202,7 +203,7 @@ async def evaluate(stack, options, output):
                 finished.clear()
                 original = pi.decide
 
-                async def observe_history(messages, question, history, datasets):
+                async def observe_history(messages, question, history, datasets, *, trace=trace, original=original):
                     trace.update(
                         history_received=True,
                         history_senders=sorted({m["sender_id"] for m in messages if "sender_id" in m}),
@@ -213,14 +214,14 @@ async def evaluate(stack, options, output):
 
                 original_tool = ClientSession.call_tool
 
-                async def observe_payload(session, name, arguments=None, **kwargs):
+                async def observe_payload(session, name, arguments=None, *, original_tool=original_tool, trace=trace, **kwargs):
                     result = await original_tool(session, name, arguments, **kwargs)
                     if name == "get_chunk_image" and not result.isError:
                         meta = json.loads(result.content[0].text)
                         for block in result.content:
                             if block.type == "image":
                                 data = base64.b64decode(block.data, validate=True)
-                                trace.setdefault("mcp_images", []).append(dict(source=meta, bytes=len(data), sha256=hashlib.sha256(data).hexdigest()))
+                                trace.setdefault("mcp_images", []).append({"source": meta, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
                     return result
 
                 with patch.object(pi, "decide", observe_history), patch.object(ClientSession, "call_tool", observe_payload), trace_calls("pi", trace):
@@ -254,18 +255,18 @@ def main():
         stack.enter_context(
             patch.dict(
                 os.environ,
-                dict(
-                    HR_PI_SECRET=secrets.token_urlsafe(32),
-                    HR_PI_PORT=str(sidecar),
-                    HR_PI_URL=f"http://127.0.0.1:{sidecar}",
-                    HR_PI_MCP_URL=f"http://127.0.0.1:{fixture}/mcp",
-                    HR_PI_MCP_TOKEN="synthetic",
-                    HR_PI_TIMEOUT_SECONDS="6",
-                    HR_PI_EVAL_PORT=str(fixture),
-                    NODE_USE_ENV_PROXY="1",
-                    HF_HUB_OFFLINE="1",
-                    POLARS_SKIP_CPU_CHECK="1",
-                ),
+                {
+                    "HR_PI_SECRET": secrets.token_urlsafe(32),
+                    "HR_PI_PORT": str(sidecar),
+                    "HR_PI_URL": f"http://127.0.0.1:{sidecar}",
+                    "HR_PI_MCP_URL": f"http://127.0.0.1:{fixture}/mcp",
+                    "HR_PI_MCP_TOKEN": "synthetic",
+                    "HR_PI_TIMEOUT_SECONDS": "6",
+                    "HR_PI_EVAL_PORT": str(fixture),
+                    "NODE_USE_ENV_PROXY": "1",
+                    "HF_HUB_OFFLINE": "1",
+                    "POLARS_SKIP_CPU_CHECK": "1",
+                },
             )
         )
         local = {k: v for k, v in os.environ.items() if k not in {"HR_PI_SECRET", "HR_PI_MODEL_API_KEY"}}

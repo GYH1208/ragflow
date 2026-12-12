@@ -93,14 +93,14 @@ async def worker(args):
                     state = states.setdefault(dest, {"messages": [], "references": []})
                     mid = f"{session}-{step}"
                     # All turns have fresh, increasing timestamps in the same active session.
-                    state["messages"].append(dict(id=mid, role="user", sender_id=actor, content=turn["question"], created_at=time.time()))
+                    state["messages"].append({"id": mid, "role": "user", "sender_id": actor, "content": turn["question"], "created_at": time.time()})
                     messages = hr_pi_service.actor_messages(state["messages"], actor)
                     selected = _select_channel_history(messages, refine_multiturn=True)
                     prior = hr_pi_service.PiHistory.from_conversation(selected, state["references"])
                     captured = {}
                     real_chat = replay.ds.async_chat
 
-                    async def observed_chat(*a, **kw):
+                    async def observed_chat(*a, arm=arm, prior=prior, real_chat=real_chat, captured=captured, **kw):
                         if arm == "pi":
                             kw["_pi_history"] = prior
                         async for event in real_chat(*a, **kw):
@@ -117,21 +117,33 @@ async def worker(args):
                         finished = time.time()
                     correct, detail = scoring(turn, row["answer"], captured)
                     row.update(
-                        turn=step, topic=script["topic"], subtype=script["subtype"], actor=actor, destination=dest,
-                        session=session, chat_type="private", question=turn["question"], gold=turn,
+                        turn=step,
+                        topic=script["topic"],
+                        subtype=script["subtype"],
+                        actor=actor,
+                        destination=dest,
+                        session=session,
+                        chat_type="private",
+                        question=turn["question"],
+                        gold=turn,
                         history_ids=[m["id"] for m in selected[:-1]],
                         history_assistant_sha256=[hashlib.sha256(m["content"].encode()).hexdigest() for m in selected[:-1] if m["role"] == "assistant"],
-                        prior_sources=[r["id"] for r in prior.chunks], grading=detail, correct=bool(correct and not row["error"]),
-                        started=started, finished=finished, shard=args.shard,
-                        case_sha256=CASE_SHA256, model=os.environ["HR_PI_MODEL"],
+                        prior_sources=[r["id"] for r in prior.chunks],
+                        grading=detail,
+                        correct=bool(correct and not row["error"]),
+                        started=started,
+                        finished=finished,
+                        shard=args.shard,
+                        case_sha256=CASE_SHA256,
+                        model=os.environ["HR_PI_MODEL"],
                     )
                     if captured:
-                        reference = structure_answer(None, dict(answer=row["answer"], final=True, reference=captured), mid, session)["reference"]
+                        reference = structure_answer(None, {"answer": row["answer"], "final": True, "reference": captured}, mid, session)["reference"]
                     else:
                         reference = {"message_id": mid, "chunks": []}
                     row["reference_chunks"] = [{"id": c["id"], "document_id": c["document_id"], "name": c["document_name"]} for c in reference["chunks"]]
                     if row["answer"]:
-                        state["messages"].append(dict(id=mid, role="assistant", sender_id=actor, content=row["answer"], created_at=time.time()))
+                        state["messages"].append({"id": mid, "role": "assistant", "sender_id": actor, "content": row["answer"], "created_at": time.time()})
                         state["references"].append(reference)
                     print(json.dumps(row, ensure_ascii=False), file=output, flush=True)
                     print(script["id"], step, arm, row["correct"], row["error"], flush=True)
@@ -146,33 +158,58 @@ def launch(args):
     mcp_port, pi_port = run.port(), run.port()
     while mcp_port == pi_port:
         pi_port = run.port()
-    env = dict(os.environ, HR_PI_SECRET=secrets.token_urlsafe(32), HR_PI_PORT=str(pi_port),
-               HR_PI_URL=f"http://127.0.0.1:{pi_port}", HR_PI_MCP_URL=f"http://127.0.0.1:{mcp_port}/mcp",
-               HR_PI_MCP_TOKEN="synthetic-mcp", HR_PI_EVAL_PORT=str(mcp_port), HR_PI_TIMEOUT_SECONDS="6",
-               NODE_USE_ENV_PROXY="1", HF_HUB_OFFLINE="1", POLARS_SKIP_CPU_CHECK="1")
-    versions = {p: digest(run.ROOT / p) for p in (
-        "api/channels/bootstrap.py", "api/db/services/hr_pi_service.py", "api/db/services/dialog_service.py",
-        "agent/hr_pi/server.mjs", "agent/hr_pi/protocol.mjs", "test/evaluation/hr_pi/dialogues.py",
-        "test/evaluation/hr_pi/replay.py", "test/evaluation/hr_pi/fixtures.py", "test/evaluation/hr_pi/snapshot.py",
-    )}
-    meta = {"case_sha256": CASE_SHA256, "source_sha256_at_launch": versions, "workers": args.workers,
-            "model": env["HR_PI_MODEL"], "model_host": urlsplit(base).hostname, "model_path": urlsplit(base).path,
-            "pi_endpoint": env["HR_PI_URL"], "mcp_endpoint": env["HR_PI_MCP_URL"], "started": time.time()}
-    (out / "run.json").write_text(json.dumps(meta, indent=2)+"\n")
+    env = dict(
+        os.environ,
+        HR_PI_SECRET=secrets.token_urlsafe(32),
+        HR_PI_PORT=str(pi_port),
+        HR_PI_URL=f"http://127.0.0.1:{pi_port}",
+        HR_PI_MCP_URL=f"http://127.0.0.1:{mcp_port}/mcp",
+        HR_PI_MCP_TOKEN="synthetic-mcp",
+        HR_PI_EVAL_PORT=str(mcp_port),
+        HR_PI_TIMEOUT_SECONDS="6",
+        NODE_USE_ENV_PROXY="1",
+        HF_HUB_OFFLINE="1",
+        POLARS_SKIP_CPU_CHECK="1",
+    )
+    versions = {
+        p: digest(run.ROOT / p)
+        for p in (
+            "api/channels/bootstrap.py",
+            "api/db/services/hr_pi_service.py",
+            "api/db/services/dialog_service.py",
+            "agent/hr_pi/server.mjs",
+            "agent/hr_pi/protocol.mjs",
+            "test/evaluation/hr_pi/dialogues.py",
+            "test/evaluation/hr_pi/replay.py",
+            "test/evaluation/hr_pi/fixtures.py",
+            "test/evaluation/hr_pi/snapshot.py",
+        )
+    }
+    meta = {
+        "case_sha256": CASE_SHA256,
+        "source_sha256_at_launch": versions,
+        "workers": args.workers,
+        "model": env["HR_PI_MODEL"],
+        "model_host": urlsplit(base).hostname,
+        "model_path": urlsplit(base).path,
+        "pi_endpoint": env["HR_PI_URL"],
+        "mcp_endpoint": env["HR_PI_MCP_URL"],
+        "started": time.time(),
+    }
+    (out / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
     with ExitStack() as stack:
         fixtures_env = {k: v for k, v in env.items() if k not in ("HR_PI_SECRET", "HR_PI_MODEL_API_KEY")}
         run.start(stack, [sys.executable, "-m", MODULE, "fixture"], fixtures_env, mcp_port)
         run.start(stack, [args.node, "agent/hr_pi/server.mjs"], env, pi_port)
         children = []
         for i in range(args.workers):
-            cmd = [sys.executable, "-m", MODULE, "worker", "--workers", str(args.workers), "--shard", str(i),
-                   "--output", str(out / f"shard-{i}.jsonl")]
+            cmd = [sys.executable, "-m", MODULE, "worker", "--workers", str(args.workers), "--shard", str(i), "--output", str(out / f"shard-{i}.jsonl")]
             child = subprocess.Popen(cmd, env=env, cwd=run.ROOT)
             children.append(child)
             stack.callback(lambda p=child: p.terminate() if p.poll() is None else None)
         status = [p.wait() for p in children]
     meta.update(finished=time.time(), exit_codes=status)
-    (out / "run.json").write_text(json.dumps(meta, indent=2)+"\n")
+    (out / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
     if any(status):
         raise SystemExit(f"worker failure {status}")
 
@@ -189,6 +226,7 @@ if __name__ == "__main__":
     if args.action == "fixture":
         install_corpus()
         from test.evaluation.hr_pi.fixtures import mcp
+
         mcp.run(transport="streamable-http")
     elif args.action == "worker":
         asyncio.run(worker(args))

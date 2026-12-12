@@ -41,7 +41,15 @@ class LocalGateway:
                 self.ready.set()
             elif cmd == "aibot_respond_msg":
                 self.events.append(
-                    dict(type="text", request=rid, chat=self.receipts.get(rid), elapsed_ms=self.elapsed(), text=body["stream"]["content"], finish=body["stream"]["finish"], stream=body["stream"]["id"])
+                    {
+                        "type": "text",
+                        "request": rid,
+                        "chat": self.receipts.get(rid),
+                        "elapsed_ms": self.elapsed(),
+                        "text": body["stream"]["content"],
+                        "finish": body["stream"]["finish"],
+                        "stream": body["stream"]["id"],
+                    }
                 )
             elif cmd == "aibot_upload_media_init":
                 uid = f"upload-{len(self.uploads)}"
@@ -67,9 +75,15 @@ class LocalGateway:
                 else:
                     assert raw.decode().startswith("# ")
                     verification = "UTF-8 Markdown"
-                self.media[uid] = dict(
-                    type=kind, filename=upload["filename"], byte_count=len(raw), sha256=digest(raw), decoded=verification, byte_source=self.byte_sources.get(digest(raw)), upload_id=uid
-                )
+                self.media[uid] = {
+                    "type": kind,
+                    "filename": upload["filename"],
+                    "byte_count": len(raw),
+                    "sha256": digest(raw),
+                    "decoded": verification,
+                    "byte_source": self.byte_sources.get(digest(raw)),
+                    "upload_id": uid,
+                }
                 ack["body"] = {"media_id": uid}
             elif cmd == "aibot_send_msg":
                 kind = body["msgtype"]

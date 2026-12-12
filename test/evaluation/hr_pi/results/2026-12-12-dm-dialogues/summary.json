@@ -1,0 +1,298 @@
+{
+  "scripts": {
+    "n": 64,
+    "baseline": 43,
+    "pi": 40,
+    "both": 34,
+    "baseline_only": 9,
+    "pi_only": 6,
+    "neither": 15
+  },
+  "turns": {
+    "n": 160,
+    "baseline": 139,
+    "pi": 134,
+    "both": 127,
+    "baseline_only": 12,
+    "pi_only": 7,
+    "neither": 14
+  },
+  "groups": {
+    "opener": {
+      "n": 64,
+      "baseline": 54,
+      "pi": 56,
+      "both": 53,
+      "baseline_only": 1,
+      "pi_only": 3,
+      "neither": 7
+    },
+    "private/separate-dm-ambiguous/step-2": {
+      "n": 8,
+      "baseline": 8,
+      "pi": 7,
+      "both": 7,
+      "baseline_only": 1,
+      "pi_only": 0,
+      "neither": 0
+    },
+    "private/separate-dm-ambiguous/step-3": {
+      "n": 8,
+      "baseline": 8,
+      "pi": 7,
+      "both": 7,
+      "baseline_only": 1,
+      "pi_only": 0,
+      "neither": 0
+    },
+    "private/separate-dm-ambiguous/step-4": {
+      "n": 8,
+      "baseline": 7,
+      "pi": 8,
+      "both": 7,
+      "baseline_only": 0,
+      "pi_only": 1,
+      "neither": 0
+    },
+    "private/separate-dm-explicit/step-2": {
+      "n": 8,
+      "baseline": 8,
+      "pi": 8,
+      "both": 8,
+      "baseline_only": 0,
+      "pi_only": 0,
+      "neither": 0
+    },
+    "private/separate-dm-explicit/step-3": {
+      "n": 8,
+      "baseline": 7,
+      "pi": 5,
+      "both": 5,
+      "baseline_only": 2,
+      "pi_only": 0,
+      "neither": 1
+    },
+    "private/separate-dm-explicit/step-4": {
+      "n": 8,
+      "baseline": 4,
+      "pi": 5,
+      "both": 3,
+      "baseline_only": 1,
+      "pi_only": 2,
+      "neither": 2
+    },
+    "scripts/continuation": {
+      "n": 16,
+      "baseline": 12,
+      "pi": 9,
+      "both": 7,
+      "baseline_only": 5,
+      "pi_only": 2,
+      "neither": 2
+    },
+    "scripts/followup": {
+      "n": 16,
+      "baseline": 6,
+      "pi": 6,
+      "both": 6,
+      "baseline_only": 0,
+      "pi_only": 0,
+      "neither": 10
+    },
+    "scripts/speaker": {
+      "n": 16,
+      "baseline": 10,
+      "pi": 9,
+      "both": 6,
+      "baseline_only": 4,
+      "pi_only": 3,
+      "neither": 3
+    },
+    "scripts/topic": {
+      "n": 16,
+      "baseline": 15,
+      "pi": 16,
+      "both": 15,
+      "baseline_only": 0,
+      "pi_only": 1,
+      "neither": 0
+    },
+    "second/correct-previous-condition": {
+      "n": 8,
+      "baseline": 6,
+      "pi": 6,
+      "both": 6,
+      "baseline_only": 0,
+      "pi_only": 0,
+      "neither": 2
+    },
+    "second/same-actor-elliptical": {
+      "n": 16,
+      "baseline": 13,
+      "pi": 9,
+      "both": 8,
+      "baseline_only": 5,
+      "pi_only": 1,
+      "neither": 2
+    },
+    "second/same-actor-explicit-switch": {
+      "n": 16,
+      "baseline": 16,
+      "pi": 16,
+      "both": 16,
+      "baseline_only": 0,
+      "pi_only": 0,
+      "neither": 0
+    },
+    "second/supply-missing-condition": {
+      "n": 8,
+      "baseline": 8,
+      "pi": 7,
+      "both": 7,
+      "baseline_only": 1,
+      "pi_only": 0,
+      "neither": 0
+    },
+    "turns/continuation": {
+      "n": 32,
+      "baseline": 28,
+      "pi": 25,
+      "both": 23,
+      "baseline_only": 5,
+      "pi_only": 2,
+      "neither": 2
+    },
+    "turns/followup": {
+      "n": 32,
+      "baseline": 22,
+      "pi": 22,
+      "both": 21,
+      "baseline_only": 1,
+      "pi_only": 1,
+      "neither": 9
+    },
+    "turns/speaker": {
+      "n": 64,
+      "baseline": 58,
+      "pi": 55,
+      "both": 52,
+      "baseline_only": 6,
+      "pi_only": 3,
+      "neither": 3
+    },
+    "turns/topic": {
+      "n": 32,
+      "baseline": 31,
+      "pi": 32,
+      "both": 31,
+      "baseline_only": 0,
+      "pi_only": 1,
+      "neither": 0
+    }
+  },
+  "paired_script_bootstrap_95pp": {
+    "turn_delta_pi_minus_baseline": [
+      -8.12,
+      1.88
+    ],
+    "all_turns_script_delta_pi_minus_baseline": [
+      -17.19,
+      6.25
+    ]
+  },
+  "arm": {
+    "baseline": {
+      "fact_turns": 144,
+      "fact_with_expected_citation": 133,
+      "fact_with_no_citation": 11,
+      "fact_with_wrong_citation": 0,
+      "clarification_turns": 16,
+      "clarifications_passing_frozen_rubric": 8,
+      "delivered_first": {
+        "n": 156,
+        "p50_ms": 5118.055,
+        "p95_ms": 13063.74
+      },
+      "delivered_total": {
+        "n": 156,
+        "p50_ms": 5265.885,
+        "p95_ms": 13064.11
+      },
+      "first": {
+        "n": 160,
+        "p50_ms": 5165.65,
+        "p95_ms": 15736.3
+      },
+      "total": {
+        "n": 160,
+        "p50_ms": 5345.75,
+        "p95_ms": 15825.18
+      },
+      "elapsed_in_turns_seconds": 1082.9,
+      "errors": {
+        "TimeoutError": 4,
+        "ok": 156
+      },
+      "actions": {
+        "use_original": 98,
+        "rewrite": 60,
+        "unavailable": 2
+      },
+      "tool_calls": {}
+    },
+    "pi": {
+      "fact_turns": 144,
+      "fact_with_expected_citation": 130,
+      "fact_with_no_citation": 14,
+      "fact_with_wrong_citation": 0,
+      "clarification_turns": 16,
+      "clarifications_passing_frozen_rubric": 8,
+      "delivered_first": {
+        "n": 159,
+        "p50_ms": 2555.77,
+        "p95_ms": 3876.15
+      },
+      "delivered_total": {
+        "n": 159,
+        "p50_ms": 2698.91,
+        "p95_ms": 4073.08
+      },
+      "first": {
+        "n": 160,
+        "p50_ms": 2557.79,
+        "p95_ms": 3876.15
+      },
+      "total": {
+        "n": 160,
+        "p50_ms": 2700.9399999999996,
+        "p95_ms": 4073.08
+      },
+      "elapsed_in_turns_seconds": 452.92,
+      "errors": {
+        "ok": 159,
+        "service_error_only": 1
+      },
+      "actions": {
+        "retrieval": 149,
+        "clarify": 10,
+        "unavailable": 1
+      },
+      "tool_calls": {
+        "ragflow_retrieval": 161
+      }
+    }
+  },
+  "audit": {
+    "verified_distinct_private_histories": 160,
+    "turns_with_prior_own_answer_or_question": 160,
+    "interleaved_turns": 128,
+    "new_b_turns_with_verified_empty_history": 32,
+    "unexpected_other_dm_citation_after_a_prior_turn": 0
+  },
+  "timing": {
+    "wall_seconds": 551.73,
+    "first_to_last_turn_seconds": 535.21,
+    "peak_in_flight_async_chat": 3
+  },
+  "case_sha256": "153a34b8fb1ece72091e71c277c4600f1e2a928644b6141672bf3f0b78a49cc4"
+}

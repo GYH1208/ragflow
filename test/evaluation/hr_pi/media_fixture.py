@@ -7,11 +7,11 @@ import os
 from functools import lru_cache
 from io import BytesIO
 
+from PIL import Image, ImageDraw
 from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfgen.canvas import Canvas
-from PIL import Image, ImageDraw
 
 from test.evaluation.hr_pi.snapshot import KB
 
@@ -73,7 +73,7 @@ def file_bytes(doc):
 def index_row(row):
     chunk, doc, name, content, has_image = row
     key = ("otherbucket" if chunk == "foreign" else "imagetemps") + "-" + chunk + ".png"
-    return dict(id=chunk, dataset_id=KB, document_id=doc, document_name=name, content=content, image_id=key if has_image else "", positions=[[1, 0, 1, 0, 1]])
+    return {"id": chunk, "dataset_id": KB, "document_id": doc, "document_name": name, "content": content, "image_id": key if has_image else "", "positions": [[1, 0, 1, 0, 1]]}
 
 
 def search(query, doc_ids):
@@ -86,9 +86,10 @@ def search(query, doc_ids):
 
 
 def serve():
-    from mcp import types
     from mcp.server.fastmcp import FastMCP
     from mcp.types import CallToolResult
+
+    from mcp import types
 
     app = FastMCP("media-test", host="127.0.0.1", port=int(os.environ["HR_PI_EVAL_PORT"]), json_response=True, stateless_http=True, log_level="ERROR")
 
@@ -97,7 +98,7 @@ def serve():
         assert dataset_ids == [KB]
         name = query.strip(' 《》"“”').removesuffix(".pdf").removesuffix(".md")
         matches = [{"dataset_id": KB, "document_id": doc, "name": title} for doc, title in DOCS.items() if name in title]
-        return json.dumps(dict(documents=matches[:limit], total_matches=len(matches)))
+        return json.dumps({"documents": matches[:limit], "total_matches": len(matches)})
 
     @app.tool()
     def ragflow_retrieval(question: str, dataset_ids: list[str], document_ids: list[str], page_size: int, top_k: int, similarity_threshold: float, vector_similarity_weight: float) -> str:
@@ -114,7 +115,7 @@ def serve():
     def get_chunk_image(dataset_id: str, document_id: str, chunk_id: str) -> CallToolResult:
         row = BY_ID[chunk_id]
         assert dataset_id == KB and document_id == row[1] and row[4]
-        metadata = dict(dataset_id=dataset_id, document_id="wrong-doc" if chunk_id == "mismatch" else document_id, chunk_id=chunk_id)
+        metadata = {"dataset_id": dataset_id, "document_id": "wrong-doc" if chunk_id == "mismatch" else document_id, "chunk_id": chunk_id}
         return CallToolResult(
             content=[
                 types.TextContent(type="text", text=json.dumps(metadata)),
