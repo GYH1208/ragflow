@@ -50,7 +50,8 @@ def test_references_selected_only_from_active_branch():
 
 
 @pytest.mark.asyncio
-async def test_mcp_retrieval_honors_scope_and_preserves_source_fields():
+@pytest.mark.parametrize(("configured", "sent"), [(100, 100), (2048, 1024), (0, 1)])
+async def test_mcp_retrieval_honors_scope_and_preserves_source_fields(configured, sent):
     calls = []
 
     async def call(name, args):
@@ -62,11 +63,14 @@ async def test_mcp_retrieval_honors_scope_and_preserves_source_fields():
             ]
         }
 
-    dialog = SimpleNamespace(kb_ids=["k"], top_n=4, top_k=100, rerank_id="", similarity_threshold=0.2, vector_similarity_weight=0.3)
+    dialog = SimpleNamespace(kb_ids=["k"], top_n=4, top_k=configured, rerank_id="reranker", similarity_threshold=0.2, vector_similarity_weight=0.3)
     result = await pi.execute_tools(call, {"action": "retrieval", "question": "hello"}, dialog, ["d"], pi.PiHistory())
     assert [(c["chunk_id"], c["doc_id"], c["img_id"]) for c in result.chunks] == [("c", "d", "k-img")]
     assert calls[0][1]["document_ids"] == ["d"]
     assert calls[0][1]["dataset_ids"] == ["k"]
+    assert calls[0][1]["top_k"] == sent
+    assert calls[0][1]["rerank_id"] == "reranker"
+    assert dialog.top_k == configured
 
 
 @pytest.mark.asyncio

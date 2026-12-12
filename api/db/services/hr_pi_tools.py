@@ -120,7 +120,8 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
             "dataset_ids": scope,
             "document_ids": target_docs or [],
             "page_size": min(50, max(1, dialog.top_n)),
-            "top_k": dialog.top_k,
+            # The MCP retrieval schema accepts 1..1024, while an assistant can request more.
+            "top_k": min(1024, max(1, dialog.top_k)),
             "similarity_threshold": dialog.similarity_threshold,
             "vector_similarity_weight": dialog.vector_similarity_weight,
         }

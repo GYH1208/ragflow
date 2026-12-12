@@ -16,6 +16,7 @@ mcp = FastMCP("synthetic-hr", host="127.0.0.1", port=int(os.environ.get("HR_PI_E
 @mcp.tool()
 def ragflow_retrieval(question: str, dataset_ids: list[str], document_ids: list[str], page_size: int, top_k: int, similarity_threshold: float, vector_similarity_weight: float) -> str:
     assert dataset_ids == [KB]
+    assert 1 <= top_k <= 1024
     found = [mcp_chunk(r) for r in rows(question, document_ids)[:page_size]]
     return json.dumps({"chunks": found, "pagination": {"total_chunks": len(found)}}, ensure_ascii=False)
 

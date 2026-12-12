@@ -103,6 +103,7 @@ def serve():
     @app.tool()
     def ragflow_retrieval(question: str, dataset_ids: list[str], document_ids: list[str], page_size: int, top_k: int, similarity_threshold: float, vector_similarity_weight: float) -> str:
         assert dataset_ids == [KB]
+        assert 1 <= top_k <= 1024
         return json.dumps({"chunks": search(question, document_ids)[:page_size]})
 
     @app.tool()
