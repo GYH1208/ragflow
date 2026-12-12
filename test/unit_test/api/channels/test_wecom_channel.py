@@ -448,6 +448,7 @@ async def test_websocket_voice_message_dispatches_wecom_transcript():
         {"req_id": "voice-request-1"},
         {
             "msgtype": "voice",
+            "msgid": "voice-event-1",
             "from": {"userid": "user-1"},
             "chatid": "chat-1",
             "chattype": "group",
@@ -462,6 +463,7 @@ async def test_websocket_voice_message_dispatches_wecom_transcript():
     assert received[0].chat_id == "chat-1"
     assert received[0].chat_type == "group"
     assert received[0].message_id == "voice-request-1"
+    assert received[0].business_id == "voice-event-1"
     assert received[0].raw is raw
 
 

@@ -408,3 +408,14 @@ async def test_document_tools_clamp_page_sizes_to_rest_limit(monkeypatch, mcp_se
 
     assert requests[0][1]["page_size"] == 100
     assert requests[1][1]["page_size"] == 50
+
+
+@pytest.mark.asyncio
+async def test_get_document_chunks_can_refresh_one_known_chunk(monkeypatch, mcp_server):
+    connector = mcp_server.RAGFlowConnector(base_url=mcp_server.BASE_URL)
+    async def get(path, params=None, api_key=""):
+        assert params["id"] == "chunk-1"
+        return _FakeResponse({"code":0,"data":{"total":1,"doc":{"id":"doc"},"chunks":[{"id":"chunk-1"}]}})
+    monkeypatch.setattr(connector, "_get", get)
+    result = await connector.get_document_chunks(api_key="fixture", dataset_id="kb", document_id="doc", chunk_id="chunk-1")
+    assert json.loads(result[0].text)["chunks"][0]["id"] == "chunk-1"

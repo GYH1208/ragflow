@@ -1036,10 +1036,14 @@ class RAGFlowConnector:
         }
         return [types.TextContent(type="text", text=json.dumps(response, ensure_ascii=False))]
 
-    async def get_document_chunks(self, *, api_key: str, dataset_id: str, document_id: str, page: int = 1, page_size: int = 10):
+    async def get_document_chunks(self, *, api_key: str, dataset_id: str, document_id: str, page: int = 1, page_size: int = 10, chunk_id: str | None = None):
         """Read a document's chunks in their backend-defined source order."""
         page_size = max(1, min(page_size, 50))
         params = {"page": page, "page_size": page_size}
+        if chunk_id is not None:
+            if not isinstance(chunk_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", chunk_id):
+                raise ValueError("Invalid chunk ID")
+            params["id"] = chunk_id
         res = await self._get(f"/datasets/{dataset_id}/documents/{document_id}/chunks", params=params, api_key=api_key)
         if not res or res.status_code != 200:
             raise Exception([types.TextContent(type="text", text=_response_error_message(res, "Cannot process this operation."))])
@@ -1163,6 +1167,16 @@ class RAGFlowConnector:
                 raise Exception([types.TextContent(type="text", text="Cannot process this operation.")])
             if any(field in data and type(data[field]) is not int for field in ("page", "page_size", "total")):
                 raise Exception([types.TextContent(type="text", text="Cannot process this operation.")])
+            # ES may return its indexed single-value list. Resolve the binding
+            # before using it as a metadata cache key or returning a source.
+            for chunk in chunks_data:
+                dataset_id = chunk.get("dataset_id", chunk.get("kb_id"))
+                if isinstance(dataset_id, list) and len(dataset_id) == 1:
+                    dataset_id = dataset_id[0]
+                if not isinstance(dataset_id, str) or dataset_id not in dataset_ids:
+                    raise ValueError("Invalid retrieval dataset binding.")
+                chunk["dataset_id"] = dataset_id
+
             chunks = []
 
             # Cache metadata only for documents present in the retrieval result.
@@ -1513,6 +1527,7 @@ async def list_tools(*, connector: RAGFlowConnector, api_key: str) -> list[types
                 "properties": {
                     "dataset_id": {"type": "string", "description": "Dataset ID returned with the document."},
                     "document_id": {"type": "string", "description": "Document ID to read."},
+                    "chunk_id": {"type": "string", "description": "Read this previously identified chunk by stable ID.", "pattern": "^[A-Za-z0-9_-]{1,128}$"},
                     "page": {"type": "integer", "description": "Page number for sequential reading.", "default": 1, "minimum": 1},
                     "page_size": {"type": "integer", "description": "Chunks per page.", "default": 10, "minimum": 1, "maximum": 50},
                 },
@@ -1690,6 +1705,7 @@ async def call_tool(
             api_key=api_key,
             dataset_id=arguments.get("dataset_id", ""),
             document_id=arguments.get("document_id", ""),
+            **({"chunk_id": arguments["chunk_id"]} if "chunk_id" in arguments else {}),
             page=arguments.get("page", 1),
             page_size=arguments.get("page_size", 10),
         )

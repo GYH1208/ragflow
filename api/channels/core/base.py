@@ -18,6 +18,7 @@ class IncomingMessage:
     sender_id: str
     text: str
     raw: Any = None
+    business_id: str = ""  # Stable provider event ID across delivery attempts.
 
 
 @dataclass(frozen=True)

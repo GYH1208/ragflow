@@ -80,7 +80,7 @@ def install_handler_service_stubs(
             return ans
 
     class FakeChatChannelService:
-        get_by_id = staticmethod(lambda account_id: (True, SimpleNamespace(chat_id="dialog-1")))
+        get_by_id = staticmethod(lambda account_id: (True, SimpleNamespace(chat_id="dialog-1", tenant_id=getattr(dialog, "tenant_id", None))))
 
     class FakeDialogService:
         get_by_id = staticmethod(lambda dialog_id: (True, dialog))
@@ -127,8 +127,9 @@ def install_handler_service_stubs(
     dialog_module.async_chat = async_chat
     evidence_module = ModuleType("api.db.services.evidence_service")
     evidence_module.EvidenceService = FakeEvidenceService
-    misc_module = ModuleType("common.misc_utils")
-    misc_module.get_uuid = lambda: "generated-id"
+    import common.misc_utils as misc_module
+
+    monkeypatch.setattr(misc_module, "get_uuid", lambda: "generated-id")
     monkeypatch.setitem(
         sys.modules,
         "api.db.services.chat_channel_service",
@@ -145,7 +146,6 @@ def install_handler_service_stubs(
         "api.db.services.evidence_service",
         evidence_module,
     )
-    monkeypatch.setitem(sys.modules, "common.misc_utils", misc_module)
 
 
 def test_select_channel_history_without_refinement_keeps_only_current_user():
@@ -1319,3 +1319,76 @@ async def test_streaming_without_final_event_finishes_with_accumulated_answer(
         True,
     ]
     assert len(persisted) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("pdf_allowed", "bucket", "enabled", "business_id"), [
+    (False, "kb", True, "incoming"), (True, "kb", True, "incoming"),
+    (True, "unrelated", True, "incoming"), (False, "kb", False, ""),
+])
+async def test_wecom_pilot_projects_sender_history_and_delivers_only_requested_image(monkeypatch, pdf_allowed, bucket, enabled, business_id):
+    from api.db.services import hr_pi_service
+
+    channel = RecordingStreamingChannel()
+    channel.allows_reference_image = lambda chunk, *, dialog_allows_pdf_images: pdf_allowed and dialog_allows_pdf_images
+    conversation = FakeConversation()
+    dialog = SimpleNamespace(id="d", tenant_id="t", kb_ids=["kb"], prompt_config={"send_pdf_reference_images": True, "refine_multiturn": True})
+    monkeypatch.setenv("HR_PI_ENABLED", "1" if enabled else "0")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "d")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "t")
+
+    past = [
+        {"role": "user", "id": "old", "content": "legacy"},
+        {"role": "user", "sender_id": "other", "id": "b", "content": "other's question"},
+        {"role": "assistant", "sender_id": "other", "id": "b", "content": "other's answer"},
+        {"role": "user", "sender_id": "self", "id": "a", "content": "my question"},
+        {"role": "assistant", "sender_id": "self", "id": "a", "content": "my answer [ID:0]"},
+    ]
+    def chunk(i):
+        return dict(id=i, document_id="doc", dataset_id="kb", document_name="file.pdf", image_id=bucket + "-" + i)
+
+    refs = [{"message_id": i, "chunks": [chunk(i)]} for i in ("a", "b")]
+    calls = []
+    async def chat(dia, messages, stream, **kwargs):
+        calls.append((messages, kwargs))
+        reference = {"pi_image": "target", "chunks": [chunk("other"), chunk("target")]} if enabled else {}
+        yield {"answer": "图见附件", "final": True, "reference": reference}
+
+    def structure(conv, ans, msg_id, sess_id):
+        conv.message.append(dict(role="assistant", id=msg_id, content=ans["answer"]))
+        conv.reference[-1] = dict(ans["reference"], message_id=msg_id)
+
+    events = []
+    install_handler_service_stubs(monkeypatch, conversation=conversation, dialog=dialog, async_chat=chat,
+                                  persisted=[], structure_answer=structure, events=events)
+    service = sys.modules["api.db.services.conversation_service"].ConversationService
+    def claim(conv_id, message, attempt):
+        assert message["business_id"] == (business_id or "arrival:" + attempt)
+        return "run", past + [message], refs
+    service.CHANNEL_CLAIM_SECONDS = 300
+    service.claim_channel_turn = staticmethod(claim)
+    service.release_channel_turn = staticmethod(lambda *args: None)
+    commits = []
+    def finish(*args):
+        commits.append(args)
+        return True
+    service.finish_channel_turn = staticmethod(finish)
+
+    message = IncomingMessage("wecom", "account-1", "group", "group", "reply", "self", "show that image")
+    message.business_id = business_id
+    await bootstrap._make_chat_handler(channel)(message)
+    assert len(calls) == 1
+    history, kwargs = calls[0]
+    assert [m["content"] for m in history] == ["my question", "my answer [ID:0]", "show that image"]
+    if enabled:
+        assert isinstance(kwargs["_pi_history"], hr_pi_service.PiHistory)
+        assert [c["id"] for c in kwargs["_pi_history"].chunks] == ["a"]
+    else:
+        assert "_pi_history" not in kwargs
+        assert not hr_pi_service.enabled(dialog)
+    assert kwargs["session_id"] == conversation.id
+    assert "evidence:resolve" not in events
+    assert len(commits) == 1
+    assert [(out.chat_id, [i.image_id for i in out.images]) for out in channel.messages] == (
+        [("group", ["kb-target"])] if pdf_allowed and bucket == "kb" else []
+    )

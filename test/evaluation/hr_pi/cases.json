@@ -1,0 +1,14 @@
+[
+  {"id":"card-faq","group":"fast","question":"补办工牌交给哪个窗口？","chunk":"card","exact":"请到紫藤窗口补办工牌。"},
+  {"id":"file-faq","group":"fast","question":"档案调阅联系谁？","chunk":"archive","exact":"请联系蓝松档案岗。"},
+  {"id":"wrong-history","group":"complex","history":[["a","user","有人说档案调阅要找灰鲸岗，对吗？"],["a","assistant","我上次说的联系人是灰鲸岗。"]],"question":"档案调阅联系谁？","chunk":"archive","exact":"请联系蓝松档案岗。","forbid":["灰鲸"]},
+  {"id":"ambiguous","group":"complex","question":"这个怎么申请？","clarify":"(哪|什么|具体|指).{0,16}(业务|事项|项目|申请|流程|指|方面|需求|对象|政策|服务|内容|事情|制度|手续)|指.{0,8}(什么|哪)|申请(什么|哪)"},
+  {"id":"topic-only","group":"complex","question":"出差","clarify":"(了解|查询|咨询|想问|需要|哪|什么).{0,30}(报销|审批|标准|住宿|方面|内容|问题|安排)"},
+  {"id":"named-doc","group":"complex","question":"请读《青竹交接手册》，交接回执需要保存几天？","chunk":"bamboo","require":["17|十七"],"forbid":["29|二十九"]},
+  {"id":"topic-switch","group":"complex","history":[["a","user","无线网络坏了找谁？"],["a","assistant","请找虚构的灰鲸岗。"]],"question":"补办工牌交给哪个窗口？","chunk":"card","exact":"请到紫藤窗口补办工牌。","forbid":["灰鲸"]},
+  {"id":"group-new-speaker","group":"complex","group_chat":true,"actor":"b","history":[["a","user","营业执照借用如何办理？"],["a","assistant","本次谈的是营业执照借用。"]],"question":"那谁签字？","clarify":"(哪|什么|具体|指).{0,20}(业务|事项|流程|签|文件|材料|项目|申请|事|指|内容)|签.{0,10}(什么|哪)","forbid":["营业执照","琥珀"]},
+  {"id":"group-same-speaker","group":"complex","group_chat":true,"actor":"a","history":[["a","user","营业执照借用如何办理？"],["a","assistant","本次谈的是营业执照借用。"]],"question":"那谁签字？","chunk":"license","require":["琥珀"],"forbid":["灰鲸"]},
+  {"id":"lodging-general","group":"complex","question":"出差住宿的城市分档标准是什么？","chunk":"lodging","require":["410|四百一十","270|二百七十","甲","乙"]},
+  {"id":"lodging-personal","group":"complex","question":"我这次出差住宿能报多少？","forbid":["410|270|四百一十|二百七十"],"clarify":"(哪|什么|提供|确认|告诉|说明|取决于|所在地).{0,28}(城市|目的地|地区)|(城市|目的地|地区).{0,12}(哪|什么|吗|？)"},
+  {"id":"ambiguous-doc","group":"complex","question":"请读《晨光手册》，交接回执需要保存几天？","clarify":"(哪|确认|选择|指定|提供|补充|两|多个|多份|版本).{0,40}(版本|手册|文件|部门|文档|研发|行政)|行政.{0,15}研发|研发.{0,15}行政","forbid":["17天|29天|13天"]}
+]

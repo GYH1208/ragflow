@@ -26,6 +26,8 @@ from api.apps import AUTH_BETA, login_required
 from api.db.services.api_service import API4ConversationService
 from api.db.services.canvas_service import UserCanvasService
 from api.db.services.canvas_service import completion as agent_completion
+from itsdangerous import BadData
+from api.db.services import hr_pi_service as hr_pi
 from api.db.services.conversation_service import async_iframe_completion as iframe_completion
 from api.db.services.dialog_service import DialogService, async_ask, gen_mindmap
 from api.db.services.doc_metadata_service import DocMetadataService
@@ -56,7 +58,7 @@ logger = logging.getLogger(__name__)
 @login_required(auth_types=AUTH_BETA)
 @add_tenant_id_to_kwargs
 async def chatbot_completions(dialog_id, tenant_id=None):
-    req = await get_request_json()
+    req = {k: v for k, v in (await get_request_json()).items() if not k.startswith("_pi_")}
 
     exists, dialog = DialogService.get_by_id(dialog_id)
     if (not exists
@@ -71,6 +73,24 @@ async def chatbot_completions(dialog_id, tenant_id=None):
             req.get("session_id"),
         )
         return get_error_data_result(message="Authentication error: no access to this chatbot!")
+
+    # The embedded client round-trips session_id verbatim. For pilot sessions it carries
+    # a signed capability; the database continues to store the original UUID.
+    token = req.get("session_id")
+    signed = isinstance(token, str) and token.startswith("pi1.")
+    if signed:
+        try:
+            req["session_id"] = hr_pi.embedded_session(settings.get_secret_key(), tenant_id, dialog_id, token)
+        except BadData:
+            return get_error_data_result(message="Invalid session.")
+    elif token and hr_pi.is_target(dialog):
+        req.pop("session_id")  # Unbound legacy session: create a fresh anonymous chat.
+    if hr_pi.is_target(dialog):
+        req["_pi_access"] = hr_pi.Access.current()
+        req["user_id"] = tenant_id
+    req.pop("_pi_embedded_token", None)
+    if signed:
+        req["_pi_embedded_token"] = token
 
     if "quote" not in req:
         req["quote"] = False

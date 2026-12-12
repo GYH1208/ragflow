@@ -36,6 +36,7 @@ from api.db.services.document_service import DocumentService
 from api.db.services.knowledgebase_service import KnowledgebaseService
 from api.db.services.langfuse_service import TenantLangfuseService
 from api.db.services.llm_service import LLMBundle
+from api.db.services import hr_pi_service as hr_pi
 from api.db.services.supplemental_retrieval import retry_empty_retrieval
 from common.metadata_utils import apply_meta_data_filter
 from api.utils.reference_metadata_utils import (
@@ -51,6 +52,7 @@ from rag.app.tag import label_question
 from rag.nlp.search import index_name
 from rag.prompts.generator import chunks_format, citation_prompt, cross_languages, kb_prompt, keyword_extraction, message_fit_in, PROMPT_JINJA_ENV, ASK_SUMMARY
 from rag.prompts.multiturn import (
+    OBVIOUS_REFERENCE_PATTERN,
     REFINEMENT_CONFIDENCE_THRESHOLD,
     RefinementAction,
     latest_user_question,
@@ -866,6 +868,16 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     logging.debug("Begin async_chat")
     assert messages[-1]["role"] == "user", "The last content of this conversation is not from user."
     session_id = kwargs.get("session_id")
+    target = hr_pi.is_target(dialog)
+    pilot = hr_pi.enabled(dialog)
+    if target:
+        access = kwargs.get("_pi_access")
+        if not isinstance(access, hr_pi.Access):
+            access = hr_pi.Access.current()
+        if not dialog.kb_ids or (access.allowed is not None and not set(dialog.kb_ids).issubset(access.allowed)):
+            for event in hr_pi.reply_events("当前入口无法查询此助手绑定的资料。", stream):
+                yield event
+            return
     gen_conf = deepcopy(dialog.llm_setting or {})
     if kwargs.pop("_channel_disable_thinking", False):
         gen_conf["_disable_thinking"] = True
@@ -927,7 +939,36 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     prompt_config = dialog.prompt_config
     lightweight_qa = prompt_config.get("lightweight_qa") is True
     generation_question = current_question
-    if prompt_config.get("refine_multiturn"):
+    pi_decision = None
+    exact_only = False
+    if target:
+        requested_docs = hr_pi.combined_doc_ids(kwargs.get("doc_ids"), messages[-1].get("doc_ids"))
+    if pilot:
+        history = kwargs.get("_pi_history")
+        history = history if isinstance(history, hr_pi.PiHistory) else hr_pi.PiHistory()
+        # Dynamic metadata constraints are determined only after the independent question.
+        history = history.scoped(dialog.kb_ids, [] if hr_pi.has_metadata_filter(dialog.meta_data_filter) else requested_docs)
+        datasets = {kb.id: getattr(kb, "name", "") or kb.id for kb in kbs}
+        deadline = asyncio.get_running_loop().time() + hr_pi.seconds_budget()
+        try:
+            async with asyncio.timeout_at(deadline):
+                pi_decision = await hr_pi.decide(messages, current_question, history, datasets)
+        except Exception as exc:
+            logger.warning("HR Pi decision unavailable (%s)", type(exc).__name__)
+            # Without a decision only an exact, authorized FAQ can safely answer the original turn.
+            if deadline - asyncio.get_running_loop().time() <= .1:
+                for event in hr_pi.reply_events("本次意图判断超时，请稍后重试，或补充具体事项和文件名。", stream):
+                    yield event
+                return
+            exact_only = True
+            pi_decision = {"action": "retrieval", "question": current_question}
+        if pi_decision:
+            generation_question = pi_decision["question"]
+            if pi_decision["action"] == "clarify":
+                for event in hr_pi.reply_events(generation_question, stream):
+                    yield event
+                return
+    if not pi_decision and prompt_config.get("refine_multiturn"):
         if lightweight_qa:
             decision = await refine_multiturn_question(chat_mdl, messages, lightweight=True)
         else:
@@ -958,12 +999,14 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
 
     questions = [generation_question]
     attachments = None
-    if "doc_ids" in kwargs:
+    if not target and "doc_ids" in kwargs:
         attachments = [doc_id for doc_id in kwargs["doc_ids"].split(",") if doc_id]
+    if target:
+        attachments = requested_docs
     attachments_ = ""
     image_attachments = []
     image_files = []
-    if "doc_ids" in messages[-1]:
+    if not target and "doc_ids" in messages[-1]:
         attachments = [doc_id for doc_id in messages[-1]["doc_ids"] if doc_id]
     if "files" in messages[-1]:
         if llm_model_config["model_type"] == "chat":
@@ -980,7 +1023,8 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     field_map = KnowledgebaseService.get_field_map(dialog.kb_ids)
     logging.debug(f"field_map retrieved: {field_map}")
     # try to use sql if field mapping is good to go
-    if field_map:
+    restricted = target and (attachments is not None or hr_pi.has_metadata_filter(dialog.meta_data_filter))
+    if field_map and not pilot and not restricted:
         logging.debug("Use SQL to retrieval:{}".format(generation_question))
         ans = await use_sql(generation_question, field_map, dialog.tenant_id, chat_mdl, prompt_config.get("quote", True), dialog.kb_ids)
         # For aggregate queries (COUNT, SUM, etc.), chunks may be empty but answer is still valid
@@ -1048,18 +1092,31 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
         }
         return
 
-    if dialog.meta_data_filter:
+    if (hr_pi.has_metadata_filter(dialog.meta_data_filter) if target else dialog.meta_data_filter):
+        original_scope = attachments
         attachments = await apply_meta_data_filter(
             dialog.meta_data_filter,
             None,
             questions[-1],
             chat_mdl,
-            attachments,
+            None if target else attachments,
             kb_ids=dialog.kb_ids,
             metas_loader=lambda: DocMetadataService.get_flatted_meta_by_kbs(dialog.kb_ids),
         )
 
-    if prompt_config.get("keyword", False):
+        if target:
+            if attachments is None:
+                attachments = []
+            elif original_scope is not None:
+                attachments = [doc for doc in original_scope if doc in attachments]
+    if target and attachments == []:
+        for event in hr_pi.reply_events("在本次指定的资料中没有找到依据。", stream):
+            yield event
+        return
+
+    if pi_decision and pi_decision.get("keywords"):
+        questions[-1] += "," + ",".join(pi_decision["keywords"])
+    elif not pi_decision and prompt_config.get("keyword", False):
         questions[-1] = questions[-1] + "," + await keyword_extraction(chat_mdl, questions[-1])
     refine_question_ts = timer()
 
@@ -1067,11 +1124,44 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     kbinfos = {"total": 0, "chunks": [], "doc_aggs": []}
     knowledges = []
 
-    if "knowledge" in param_keys:
+    restricted = target and attachments is not None
+    pi_result = None
+    if pi_decision:
+        try:
+            pi_result = await hr_pi.fetch(pi_decision, dialog, attachments, history, questions[-1], datasets, access, deadline)
+        except Exception as exc:
+            logger.warning("HR Pi tool unavailable (%s, %s)", pi_decision["action"], type(exc).__name__)
+            # MCP can fail on authorization as well as transport. Never substitute a wider credential.
+            for event in hr_pi.reply_events("本次资料查询未完成，请稍后重试。", stream):
+                yield event
+            return
+        if exact_only and not _find_exact_faq_answer(current_question, pi_result.chunks):
+            for event in hr_pi.reply_events("本次未能确认对应事项，请补充具体事项和文件名或稍后重试。", stream):
+                yield event
+            return
+        kbinfos = {"total": len(pi_result.chunks), "chunks": pi_result.chunks, "doc_aggs": []}
+        if pi_result.document:
+            kbinfos["pi_document"] = pi_result.document
+        if pi_result.answer:
+            if pi_result.export:
+                kbinfos["pi_export"] = pi_result.export
+            if pi_result.image:
+                kbinfos["used_chunk_ids"] = [pi_result.chunks[0]["chunk_id"]]
+                kbinfos["doc_aggs"] = _build_cited_doc_aggs(pi_result.chunks, {0})
+            if stream:
+                yield {"answer": pi_result.answer, "reference": {}, "audio_binary": None, "final": False}
+            reply = {"answer": pi_result.answer, "reference": kbinfos, "audio_binary": None, "final": True}
+            if pi_result.image:
+                reply["_pi_requested_image"] = pi_result.chunks[0]["chunk_id"]
+            yield reply
+            return
+
+    tenant_ids = list({kb.tenant_id for kb in kbs}) if pilot else []
+    if pi_result is None and "knowledge" in param_keys:
         logging.debug("Proceeding with retrieval")
         tenant_ids = list(set([kb.tenant_id for kb in kbs]))
         knowledges = []
-        if prompt_config.get("reasoning", False) or kwargs.get("reasoning"):
+        if not restricted and (prompt_config.get("reasoning", False) or kwargs.get("reasoning")):
             reasoner = DeepResearcher(
                 chat_mdl,
                 prompt_config,
@@ -1147,22 +1237,25 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
                         retrieve=retrieve_fallback,
                     )
                 else:
-                    if prompt_config.get("toc_enhance"):
+                    if not restricted and prompt_config.get("toc_enhance"):
                         cks = await retriever.retrieval_by_toc(primary_query, kbinfos["chunks"], tenant_ids, chat_mdl, dialog.top_n)
                         if cks:
                             kbinfos["chunks"] = cks
                     kbinfos["chunks"] = retriever.retrieval_by_children(kbinfos["chunks"], tenant_ids)
-            if use_web_search:
+            if use_web_search and not restricted:
                 tav = Tavily(prompt_config["tavily_api_key"])
                 tav_res = tav.retrieve_chunks(" ".join(questions))
                 kbinfos["chunks"].extend(tav_res["chunks"])
                 kbinfos["doc_aggs"].extend(tav_res["doc_aggs"])
-            if prompt_config.get("use_kg"):
+            if not restricted and prompt_config.get("use_kg"):
                 default_chat_model = get_tenant_default_model_by_type(dialog.tenant_id, LLMType.CHAT)
                 ck = await settings.kg_retriever.retrieval(" ".join(questions), tenant_ids, dialog.kb_ids, embd_mdl, LLMBundle(dialog.tenant_id, default_chat_model, trace_context=trace_context, langfuse_session_id=session_id))
                 if ck["content_with_weight"]:
                     kbinfos["chunks"].insert(0, ck)
 
+    if restricted and pi_result is None:
+        kbinfos["chunks"] = [c for c in kbinfos.get("chunks", []) if c.get("doc_id") in attachments]
+        kbinfos["doc_aggs"] = [d for d in kbinfos.get("doc_aggs", []) if d.get("doc_id") in attachments]
     if include_reference_metadata:
         logging.debug(
             "reference_metadata enrichment enabled for async_chat: chunk_count=%d metadata_fields=%s",
@@ -1175,10 +1268,12 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     logging.debug("{}->{}".format(" ".join(questions), "\n->".join(knowledges)))
 
     retrieval_ts = timer()
-    if not knowledges and "knowledge" in param_keys:
+    if not knowledges and (pilot or "knowledge" in param_keys):
         empty_res = (
             prompt_config.get("empty_response") or DEFAULT_NO_EVIDENCE_RESPONSE
         )
+        if stream and pilot:
+            yield {"answer": empty_res, "reference": {}, "audio_binary": None, "final": False}
         yield {"answer": empty_res, "reference": kbinfos, "prompt": "\n\n### Query:\n%s" % " ".join(questions), "audio_binary": tts(tts_mdl, empty_res), "final": True}
         return
 
@@ -1338,10 +1433,17 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
 
         return {"answer": think + answer, "reference": refs, "prompt": re.sub(r"\n", "  \n", prompt), "created_at": time.time()}
 
-    exact_faq = _find_exact_faq_answer(
-        generation_question,
-        kbinfos.get("chunks", []),
-    )
+    chunks = kbinfos.get("chunks", [])
+    exact_faq = _find_exact_faq_answer(generation_question, chunks)
+    if (
+        exact_faq is None
+        and pi_decision
+        and pi_decision["action"] == "retrieval"
+        and generation_question != current_question
+        and not OBVIOUS_REFERENCE_PATTERN.search(current_question)
+    ):
+        # A paraphrase can miss a maintained FAQ. Recheck the employee's wording against this turn's retrieved source.
+        exact_faq = _find_exact_faq_answer(current_question, chunks)
     if exact_faq is not None:
         exact_answer, chunk_index = exact_faq
         exact_answer = _sanitize_exact_faq_answer(exact_answer)

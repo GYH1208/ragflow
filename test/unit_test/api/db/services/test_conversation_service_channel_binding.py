@@ -73,3 +73,15 @@ def test_channel_binding_reuses_matching_legacy_conversation():
     conversation = _get_or_create("current-dialog")
 
     assert conversation is legacy
+
+
+def test_channel_creation_reuses_winning_concurrent_insert(monkeypatch):
+    from peewee import IntegrityError
+
+    def insert_and_conflict(**kwargs):
+        _ConversationModel.rows[kwargs["id"]] = SimpleNamespace(**kwargs)
+        raise IntegrityError("duplicate primary key")
+
+    monkeypatch.setattr(_ConversationService, "save", staticmethod(insert_and_conflict))
+    assert _get_or_create("dialog").dialog_id == "dialog"
+    assert len(_ConversationModel.rows) == 1

@@ -236,6 +236,8 @@ def _normalize_openai_messages(messages):
 @login_required
 @validate_request("model", "messages")
 async def openai_chat_completions(chat_id):
+    from api.db.services import hr_pi_service as hr_pi
+
     req = await get_request_json()
 
     extra_body = req.get("extra_body") or {}
@@ -310,10 +312,12 @@ async def openai_chat_completions(chat_id):
     toolcall_session = None
     stream_mode = bool(req.get("stream", False))
 
+    chat_kwargs = {"toolcall_session": toolcall_session, "tools": tools, "quote": need_reference}
+    if hr_pi.is_target(dia):
+        chat_kwargs["_pi_access"] = hr_pi.Access.current()
+    if doc_ids_str:
+        chat_kwargs["doc_ids"] = doc_ids_str
     if stream_mode:
-        chat_kwargs = {"toolcall_session": toolcall_session, "tools": tools, "quote": need_reference}
-        if doc_ids_str:
-            chat_kwargs["doc_ids"] = doc_ids_str
         ans_iter = async_chat(dia, msg, True, **chat_kwargs)
         return _build_sse_response(
             _stream_chat_completion_sse(
@@ -328,9 +332,6 @@ async def openai_chat_completions(chat_id):
         )
 
     answer = None
-    chat_kwargs = {"toolcall_session": toolcall_session, "tools": tools, "quote": need_reference}
-    if doc_ids_str:
-        chat_kwargs["doc_ids"] = doc_ids_str
     async for ans in async_chat(dia, msg, False, **chat_kwargs):
         answer = ans
         break

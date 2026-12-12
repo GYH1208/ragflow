@@ -26,6 +26,7 @@ from types import SimpleNamespace
 from quart import Response, request
 
 from api.apps import current_user, login_required
+from api.db.services import hr_pi_service as hr_pi
 from api.apps.restful_apis._generation_params import merge_generation_config, pop_generation_config
 from api.db.joint_services.tenant_model_service import get_api_key, get_model_config_from_provider_instance, get_tenant_default_model_by_type, split_model_name
 from api.db.services.chunk_feedback_service import ChunkFeedbackService
@@ -161,7 +162,8 @@ def _validate_name(name, *, required=True):
 def _build_session_response(conv: dict) -> dict:
     conv = dict(conv)
     conv["chat_id"] = conv.pop("dialog_id", conv.get("chat_id"))
-    conv["messages"] = conv.pop("message", conv.get("messages", []))
+    messages = conv.pop("message", conv.get("messages", []))
+    conv["messages"] = [{k: v for k, v in m.items() if k != "_request_hash"} if isinstance(m, dict) else m for m in messages or []]
     return conv
 
 
@@ -170,6 +172,12 @@ async def _ensure_owned_chat(chat_id):
         DialogService.query,
         tenant_id=current_user.id, id=chat_id, status=StatusEnum.VALID.value
     )
+
+
+def _session_owner_filter(dialog):
+    if hr_pi.is_target(dialog):
+        return {"user_id": ConversationService.session_owner(current_user.id, hr_pi.Access.current())}
+    return {}
 
 
 def _build_default_completion_dialog():
@@ -777,7 +785,7 @@ async def create_session(chat_id):
             "dialog_id": chat_id,
             "name": name,
             "message": [{"role": "assistant", "content": dia.prompt_config.get("prologue", "")}],
-            "user_id": current_user.id,
+            "user_id": ConversationService.session_owner(current_user.id, hr_pi.Access.current()) if hr_pi.is_target(dia) else current_user.id,
             "reference": [],
         }
         ConversationService.save(**conv)
@@ -793,7 +801,8 @@ async def create_session(chat_id):
 @login_required
 async def list_sessions(chat_id):
     try:
-        if not await _ensure_owned_chat(chat_id):
+        owned = await _ensure_owned_chat(chat_id)
+        if not owned:
             return get_json_result(
                 data=False,
                 message="No authorization.",
@@ -805,7 +814,7 @@ async def list_sessions(chat_id):
         desc = request.args.get("desc", "true").lower() != "false"
         session_id = request.args.get("id")
         name = request.args.get("name")
-        user_id = request.args.get("user_id")
+        user_id = _session_owner_filter(owned[0]).get("user_id", request.args.get("user_id"))
         convs = ConversationService.get_list(
             chat_id, page_number, items_per_page, orderby, desc, session_id, name, user_id
         )
@@ -819,7 +828,8 @@ async def list_sessions(chat_id):
 @manager.route("/chats/<chat_id>/sessions/<session_id>", methods=["GET"])  # noqa: F821
 @login_required
 async def get_session(chat_id, session_id):
-    if not await _ensure_owned_chat(chat_id):
+    owned = await _ensure_owned_chat(chat_id)
+    if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         ok, conv = await thread_pool_exec(ConversationService.get_by_id, session_id)
@@ -827,8 +837,10 @@ async def get_session(chat_id, session_id):
             return get_data_error_result(message="Session not found!")
         if conv.dialog_id != chat_id:
             return get_data_error_result(message="Session does not belong to this chat!")
-        dialog = await _ensure_owned_chat(chat_id)
-        avatar = dialog[0].icon if dialog else ""
+        scope = _session_owner_filter(owned[0])
+        if scope and conv.user_id != scope["user_id"]:
+            return get_data_error_result(message="Session does not belong to this user.")
+        avatar = owned[0].icon
         for ref in conv.reference:
             if isinstance(ref, list):
                 continue
@@ -843,11 +855,12 @@ async def get_session(chat_id, session_id):
 @manager.route("/chats/<chat_id>/sessions/<session_id>", methods=["PATCH"])  # noqa: F821
 @login_required
 async def update_session(chat_id, session_id):
-    if not await _ensure_owned_chat(chat_id):
+    owned = await _ensure_owned_chat(chat_id)
+    if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         req = await get_request_json()
-        if not ConversationService.query(id=session_id, dialog_id=chat_id):
+        if not ConversationService.query(id=session_id, dialog_id=chat_id, **_session_owner_filter(owned[0])):
             return get_data_error_result(message="Session not found!")
         if "message" in req or "messages" in req:
             return get_data_error_result(message="`messages` cannot be changed.")
@@ -872,7 +885,8 @@ async def update_session(chat_id, session_id):
 @manager.route("/chats/<chat_id>/sessions", methods=["DELETE"])  # noqa: F821
 @login_required
 async def delete_sessions(chat_id):
-    if not await _ensure_owned_chat(chat_id):
+    owned = await _ensure_owned_chat(chat_id)
+    if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         req = await get_request_json()
@@ -882,7 +896,7 @@ async def delete_sessions(chat_id):
         session_ids = req.get("ids")
         if not session_ids:
             if req.get("delete_all") is True:
-                session_ids = [conv.id for conv in ConversationService.query(dialog_id=chat_id)]
+                session_ids = [conv.id for conv in ConversationService.query(dialog_id=chat_id, **_session_owner_filter(owned[0]))]
                 if not session_ids:
                     return get_json_result(data={})
             else:
@@ -891,7 +905,7 @@ async def delete_sessions(chat_id):
         errors = []
         success_count = 0
         for sid in unique_ids:
-            if not ConversationService.query(id=sid, dialog_id=chat_id):
+            if not ConversationService.query(id=sid, dialog_id=chat_id, **_session_owner_filter(owned[0])):
                 errors.append(f"The chat doesn't own the session {sid}")
                 continue
             ok, conv = ConversationService.get_by_id(sid)
@@ -923,12 +937,16 @@ async def delete_sessions(chat_id):
 @manager.route("/chats/<chat_id>/sessions/<session_id>/messages/<msg_id>", methods=["DELETE"])  # noqa: F821
 @login_required
 async def delete_session_message(chat_id, session_id, msg_id):
-    if not await _ensure_owned_chat(chat_id):
+    owned = await _ensure_owned_chat(chat_id)
+    if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         ok, conv = ConversationService.get_by_id(session_id)
-        if not ok or conv.dialog_id != chat_id:
+        scope = _session_owner_filter(owned[0])
+        if not ok or conv.dialog_id != chat_id or (scope and conv.user_id != scope["user_id"]):
             return get_data_error_result(message="Session not found!")
+        original = deepcopy(conv) if scope else None
+        model = conv
         conv = conv.to_dict()
         for i, msg in enumerate(conv["message"]):
             if msg_id != msg.get("id", ""):
@@ -936,9 +954,16 @@ async def delete_session_message(chat_id, session_id, msg_id):
             assert conv["message"][i + 1]["id"] == msg_id
             conv["message"].pop(i)
             conv["message"].pop(i)
-            conv["reference"].pop(max(0, i // 2 - 1))
+            if scope:
+                conv["reference"] = [r for r in conv["reference"] if not isinstance(r, dict) or r.get("message_id") != msg_id]
+            else:
+                conv["reference"].pop(max(0, i // 2 - 1))
             break
-        ConversationService.update_by_id(conv["id"], conv)
+        if scope:
+            model.message, model.reference = conv["message"], conv["reference"]
+            await thread_pool_exec(ConversationService.commit_session_turn, ConversationService, original, model)
+        else:
+            ConversationService.update_by_id(conv["id"], conv)
         return get_json_result(data=_build_session_response(conv))
     except Exception as ex:
         return server_error_response(ex)
@@ -953,12 +978,14 @@ async def update_message_feedback(chat_id, session_id, msg_id):
     try:
         req = await get_request_json()
         ok, conv = ConversationService.get_by_id(session_id)
-        if not ok or conv.dialog_id != chat_id:
+        scope = _session_owner_filter(owned[0])
+        if not ok or conv.dialog_id != chat_id or (scope and conv.user_id != scope["user_id"]):
             return get_data_error_result(message="Session not found!")
         thumb_raw = req.get("thumbup")
         if not isinstance(thumb_raw, bool):
             return get_data_error_result(message="thumbup must be a boolean")
         feedback = req.get("feedback", "")
+        original = deepcopy(conv) if scope else None
         conv_dict = conv.to_dict()
         message_index = None
         apply_chunk_feedback = False
@@ -1005,7 +1032,10 @@ async def update_message_feedback(chat_id, session_id, msg_id):
             except Exception as e:
                 logging.warning("Failed to apply chunk feedback: %s", e)
 
-        await thread_pool_exec(ConversationService.update_by_id, conv_dict["id"], conv_dict)
+        if scope:
+            await thread_pool_exec(ConversationService.commit_session_turn, ConversationService, original, conv)
+        else:
+            await thread_pool_exec(ConversationService.update_by_id, conv_dict["id"], conv_dict)
         return get_json_result(data=_build_session_response(conv_dict))
     except Exception as ex:
         return server_error_response(ex)
@@ -1157,7 +1187,7 @@ async def recommendation():
 @login_required
 async def session_completion(chat_id_in_arg=""):
     """Handle chat completion requests, streaming or non-streaming, scoped to the authenticated user."""
-    req = await get_request_json()
+    req = {k: v for k, v in (await get_request_json()).items() if not k.startswith("_pi_")}
     normalized, error = _normalize_completion_messages(req)
     if error:
         return error
@@ -1174,6 +1204,8 @@ async def session_completion(chat_id_in_arg=""):
 
     try:
         conv = None
+        target = False
+        access = None
         if session_id and not chat_id:
             return get_data_error_result(message="`chat_id` is required when `session_id` is provided.")
 
@@ -1187,6 +1219,9 @@ async def session_completion(chat_id_in_arg=""):
             e, dia = await thread_pool_exec(DialogService.get_by_id, chat_id)
             if not e:
                 return get_data_error_result(message="Chat not found!")
+            target = hr_pi.is_target(dia)
+            access = hr_pi.Access.current() if target else None
+            owner = ConversationService.session_owner(current_user.id, access) if target else current_user.id
             if session_id:
                 e, conv = await thread_pool_exec(ConversationService.get_by_id, session_id)
                 if not e:
@@ -1194,10 +1229,14 @@ async def session_completion(chat_id_in_arg=""):
                 if conv.dialog_id != chat_id:
                     return get_data_error_result(message="Session does not belong to this chat!")
             else:
-                conv = await _create_session_for_completion(chat_id, dia, current_user.id)
+                conv = await _create_session_for_completion(chat_id, dia, owner)
                 session_id = conv.id
 
-            if pass_all_history_messages:
+            if target:
+                legacy_api = access.api_caller and conv.user_id == current_user.id
+                if conv.user_id != owner and not legacy_api:
+                    return get_data_error_result(message="Session does not belong to this user.")
+            elif pass_all_history_messages:
                 conv.message = deepcopy(request_messages)
                 msg = request_msg
             else:
@@ -1217,7 +1256,7 @@ async def session_completion(chat_id_in_arg=""):
         req.pop("messages", None)
         req.pop("question", None)
 
-        if conv is not None:
+        if conv is not None and not target:
             if not conv.reference:
                 conv.reference = []
             conv.reference = [r for r in conv.reference if r]
@@ -1245,10 +1284,17 @@ async def session_completion(chat_id_in_arg=""):
 
         def _format_answer(ans):
             """Wrap a raw answer dict with session and chat identifiers."""
-            formatted = structure_answer(conv, ans, message_id, session_id)
+            formatted = ans if target else structure_answer(conv, ans, message_id, session_id)
             if chat_id:
                 formatted["chat_id"] = chat_id
             return formatted
+
+        def answers(streaming):
+            if target:
+                return ConversationService.session_answers(
+                    dia, conv, request_msg, streaming, replace=pass_all_history_messages, access=access, chat=async_chat, options=req,
+                )
+            return async_chat(dia, msg, streaming, session_id=session_id, **req)
 
         async def stream():
             """Yield SSE-formatted chunks from the async chat generator."""
@@ -1260,7 +1306,7 @@ async def session_completion(chat_id_in_arg=""):
                     # start_to_think/end_to_think events.
                     legacy_answer = ""
                     final_answer = None
-                    async for ans in async_chat(dia, msg, True, session_id=session_id, **req):
+                    async for ans in answers(True):
                         ans = _format_answer(ans)
                         if ans.get("final"):
                             final_answer = ans
@@ -1297,11 +1343,11 @@ async def session_completion(chat_id_in_arg=""):
                         payload = _sanitize_json_floats({"code": 0, "message": "", "data": final_chunk})
                         yield "data:" + json.dumps(payload, ensure_ascii=False) + "\n\n"
                 else:
-                    async for ans in async_chat(dia, msg, True, session_id=session_id, **req):
+                    async for ans in answers(True):
                         ans = _format_answer(ans)
                         payload = _sanitize_json_floats({"code": 0, "message": "", "data": ans})
                         yield "data:" + json.dumps(payload, ensure_ascii=False) + "\n\n"
-                if conv is not None:
+                if conv is not None and not target:
                     await thread_pool_exec(ConversationService.update_by_id, conv.id, conv.to_dict())
             except Exception as ex:
                 logging.exception(ex)
@@ -1317,9 +1363,9 @@ async def session_completion(chat_id_in_arg=""):
             return resp
 
         answer = None
-        async for ans in async_chat(dia, msg, False, session_id=session_id, **req):
+        async for ans in answers(False):
             answer = _format_answer(ans)
-            if conv is not None:
+            if conv is not None and not target:
                 await thread_pool_exec(ConversationService.update_by_id, conv.id, conv.to_dict())
             break
         return get_json_result(data=_sanitize_json_floats(answer))

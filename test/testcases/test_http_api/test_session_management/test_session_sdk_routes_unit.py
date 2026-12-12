@@ -2237,6 +2237,11 @@ def _load_chat_api_module(monkeypatch):
     api_apps_mod.login_required = lambda func: func
     monkeypatch.setitem(sys.modules, "api.apps", api_apps_mod)
 
+    services_pkg = ModuleType("api.db.services")
+    services_pkg.__path__ = [str(repo_root / "api" / "db" / "services")]
+    services_pkg.hr_pi_service = SimpleNamespace(is_target=lambda _dialog: False)
+    monkeypatch.setitem(sys.modules, "api.db.services", services_pkg)
+
     common_pkg = ModuleType("common")
     common_pkg.__path__ = [str(repo_root / "common")]
     monkeypatch.setitem(sys.modules, "common", common_pkg)

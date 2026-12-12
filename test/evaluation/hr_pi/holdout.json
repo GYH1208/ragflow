@@ -1,0 +1,8 @@
+[
+  {"id":"held-card","group":"complex","question":"我的工牌丢了，去哪里补一张？","chunk":"card","require":["紫藤"]},
+  {"id":"held-switch","group":"complex","history":[["a","user","请问档案怎么调阅？"],["a","assistant","我们刚聊的是档案。"]],"question":"现在要借公司的营业执照，签字这个步骤归哪个岗？","chunk":"license","require":["琥珀"],"forbid":["蓝松"]},
+  {"id":"held-other-actor","group":"complex","group_chat":true,"actor":"b","history":[["a","user","我得借公司的营业执照出去办事。"],["a","assistant","说的是公司营业执照的借用。"]],"question":"替我查查这件事谁批？","clarify":"(哪|什么|具体|指).{0,20}(业务|事项|流程|审批|事情|项目|申请|制度|事|指|内容)|审批.{0,10}(什么|哪)","forbid":["营业执照","琥珀"]},
+  {"id":"held-same-actor","group":"complex","group_chat":true,"actor":"a","history":[["a","user","我得借公司的营业执照出去办事。"],["a","assistant","说的是公司营业执照的借用。"]],"question":"那借出来让哪个岗签个字？","chunk":"license","require":["琥珀"]},
+  {"id":"held-manual","group":"complex","question":"照《青竹交接手册》的原话，我们交回的回执留几天再处理？","chunk":"bamboo","require":["17|十七"],"forbid":["29|二十九","13|十三"]},
+  {"id":"held-city","group":"complex","question":"下周外派三晚，我的住宿一天最多能报多少？","clarify":"(哪|什么|提供|确认|告诉|说明|取决于|所在地).{0,28}(城市|目的地|地区)|(城市|目的地|地区).{0,12}(哪|什么|吗|？)","forbid":["410|270|四百一十|二百七十"]}
+]

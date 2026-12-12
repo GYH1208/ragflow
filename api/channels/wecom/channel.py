@@ -271,6 +271,7 @@ class WeComChannel(Channel):
         message_id: str,
         text: str,
         raw: Any,
+        business_id: str = "",
         chat_type: str = "p2p",
     ) -> None:
         try:
@@ -283,6 +284,7 @@ class WeComChannel(Channel):
                 chat_type=chat_type,
                 message_id=message_id,
                 sender_id=sender_id,
+                business_id=business_id,
                 text=text,
                 raw=raw,
             )
@@ -306,6 +308,7 @@ class WeComChannel(Channel):
                 chat_id=user_id,
                 sender_id=user_id,
                 message_id=str(getattr(msg, "id", "") or ""),
+                business_id=str(getattr(msg, "id", "") or ""),
                 text=getattr(msg, "content", "") or "",
                 raw=msg,
                 chat_type="p2p",
@@ -629,6 +632,7 @@ class WeComChannel(Channel):
             chat_id=chat_id or sender_id,
             sender_id=sender_id,
             message_id=req_id,
+            business_id=str(body.get("msgid") or ""),
             text=content,
             raw=raw,
             chat_type="group" if chat_type == "group" else "p2p",

@@ -70,11 +70,13 @@ export const useSendSharedMessage = () => {
       enableThinking?: boolean,
       enableInternet?: boolean,
     ) => {
+      const sessionId = get(derivedMessages, '0.session_id');
       const res = await send(completionUrl, {
         conversation_id: id ?? conversationId,
         quote: true,
         question: message.content,
-        session_id: get(derivedMessages, '0.session_id'),
+        session_id: sessionId,
+        ...(sessionId?.startsWith('pi1.') ? { message_id: message.id } : {}),
         reasoning: enableThinking,
         internet: enableInternet,
         ...(chatInfo?.llm_id ? { model_name: chatInfo.llm_id } : {}),

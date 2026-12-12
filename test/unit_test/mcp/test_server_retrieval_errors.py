@@ -270,7 +270,7 @@ async def test_ragflow_retrieval_fetches_metadata_only_for_unique_matched_docume
                 "chunks": [
                     {
                         "id": "chunk-1",
-                        "dataset_id": "dataset-1",
+                        "dataset_id": ["dataset-1"],
                         "document_id": "document-1",
                         "document_keyword": "Employee handbook",
                     },
@@ -347,6 +347,7 @@ async def test_ragflow_retrieval_fetches_metadata_only_for_unique_matched_docume
             [("page_size", 1), ("ids", "document-1")],
         )
     ]
+    assert result["chunks"][0]["dataset_id"] == "dataset-1"
     assert result["chunks"][0]["document_metadata"]["meta_fields"] == {"department": "HR"}
     assert result["chunks"][1]["document_metadata"]["document_id"] == "document-1"
 
@@ -538,3 +539,30 @@ async def test_ragflow_retrieval_success_preserves_pagination_and_document_metad
         "dataset_id": "dataset-1",
         "meta_fields": {"department": "HR"},
     }
+
+
+@pytest.mark.parametrize("binding", [["dataset-1", "dataset-2"], ["outside"], []])
+@pytest.mark.asyncio
+async def test_retrieval_rejects_unbound_datasets_before_metadata_requests(monkeypatch, mcp_server, binding):
+    connector = mcp_server.RAGFlowConnector(base_url=mcp_server.BASE_URL)
+
+    async def post(*args, **kwargs):
+        return _response(
+            200,
+            {
+                "code": 0,
+                "data": {
+                    "chunks": [
+                        {"id": "chunk-1", "dataset_id": binding, "document_id": "document-1"},
+                    ]
+                },
+            },
+        )
+
+    async def unexpected(*args, **kwargs):
+        pytest.fail("Unbound hit triggered metadata request")
+
+    monkeypatch.setattr(connector, "_post", post)
+    monkeypatch.setattr(connector, "_get", unexpected)
+    with pytest.raises(ValueError, match="dataset binding"):
+        await connector.retrieval(api_key="unit-key", dataset_ids=["dataset-1", "dataset-2"], question="handbook")

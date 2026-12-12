@@ -31,7 +31,9 @@ import json
 import logging
 import re
 import threading
+import time
 from collections.abc import Callable
+from weakref import WeakValueDictionary
 
 from api.channels.core.base import OutgoingFile, OutgoingImage
 
@@ -250,6 +252,8 @@ def _make_chat_handler(ch):
     from api.utils.chat_message_utils import stamp_user_message
     from common.misc_utils import get_uuid
 
+    admission_locks = WeakValueDictionary()
+
     async def handle(msg: IncomingMessage) -> None:
         if not (msg.text or "").strip():
             return
@@ -269,27 +273,84 @@ def _make_chat_handler(ch):
             LOGGER.warning("[%s:%s] connected dialog not found: %s", ch.channel_id, ch.account_id, cc.chat_id)
             return
 
+        from api.db.services import hr_pi_service
+
+        isolated = ch.channel_id == "wecom" and hr_pi_service.is_target(dia)
+        pi_enabled = isolated and hr_pi_service.enabled(dia)
+        if isolated and (
+            cc.tenant_id != dia.tenant_id or msg.account_id != ch.account_id or not msg.sender_id
+            or not msg.chat_id or (msg.chat_type == "group" and msg.chat_id == msg.sender_id)
+        ):
+            LOGGER.warning("[%s:%s] missing verified event identity or destination", ch.channel_id, ch.account_id)
+            return
         conv = ConversationService.get_or_create_for_channel(cc.chat_id, ch.account_id, msg.chat_id)
         if conv is None:
             LOGGER.warning("[%s:%s] failed to get conversation for chat %s", ch.channel_id, ch.account_id, msg.chat_id)
             return
 
         message_id = get_uuid()
-        if not conv.message:
-            conv.message = []
-        conv.message.append(stamp_user_message({"role": "user", "content": msg.text, "id": message_id}))
-        if not conv.reference:
+        attempt = message_id
+        question = stamp_user_message({"role": "user", "content": msg.text, "id": message_id})
+        pi_history = None
+        if isolated:
+            question.update(sender_id=msg.sender_id, business_id=msg.business_id or "arrival:" + attempt)
+            lock = admission_locks.setdefault((conv.id, msg.sender_id), asyncio.Lock())
+            while True:
+                async with lock:
+                    status, messages, references = await asyncio.to_thread(
+                        ConversationService.claim_channel_turn, conv.id, question, attempt,
+                    )
+                if status == "skip":
+                    return
+                if status == "run":
+                    break
+                await asyncio.sleep(0.25)
+            # A retry can resume an abandoned turn; keep the original turn ID.
+            message_id = messages[-1]["id"]
+            history = hr_pi_service.actor_messages(messages, msg.sender_id)
+            history = _select_channel_history(
+                history, refine_multiturn=pi_enabled or bool((dia.prompt_config or {}).get("refine_multiturn")),
+            )
+            if pi_enabled:
+                pi_history = hr_pi_service.PiHistory.from_conversation(history, references)
+            conv.message = list(history)
             conv.reference = []
-        conv.reference = [r for r in conv.reference if r]
+        else:
+            if not conv.message:
+                conv.message = []
+            conv.message.append(question)
+            history = _select_channel_history(
+                conv.message,
+                refine_multiturn=bool((dia.prompt_config or {}).get("refine_multiturn")),
+            )
+        conv.reference = [r for r in (conv.reference or []) if r]
         conv.reference.append({"chunks": [], "doc_aggs": []})
 
-        history = _select_channel_history(
-            conv.message,
-            refine_multiturn=bool(
-                (dia.prompt_config or {}).get("refine_multiturn")
-            ),
-        )
+        if isolated:
+            try:
+                async with asyncio.timeout(ConversationService.CHANNEL_CLAIM_SECONDS - 5):
+                    await answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history)
+            finally:
+                await asyncio.to_thread(ConversationService.release_channel_turn, conv.id, message_id, attempt)
+        else:
+            await answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history)
 
+    async def answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history):
+        terminal_committed = False
+
+        async def commit_final(text, reference):
+            nonlocal terminal_committed
+            if not isolated:
+                return True
+            if terminal_committed:
+                return False
+            result = {"content": text, "created_at": time.time()}
+            terminal_committed = await asyncio.to_thread(
+                ConversationService.finish_channel_turn, conv.id, msg.sender_id, message_id, attempt, result, reference,
+            )
+            return terminal_committed
+
+        requested_image = None
         answer_text = ""
         answer_files = []
         raw_answer = ""
@@ -305,6 +366,10 @@ def _make_chat_handler(ch):
                 "quote": bool(ch.supports_reference_images or send_source_files),
                 "_channel_send_source_files": send_source_files,
             }
+            if isolated:
+                chat_kwargs["session_id"] = conv.id
+            if pi_history is not None:
+                chat_kwargs["_pi_history"] = pi_history
             if (
                 ch.channel_id == "wecom"
                 and "deepseek-v4-flash"
@@ -366,6 +431,7 @@ def _make_chat_handler(ch):
 
                     raw_answer = (ans or {}).get("answer", "") or visible_answer
                     reference = (ans or {}).get("reference") or {}
+                    requested_image = ans.get("_pi_requested_image") or reference.get("pi_image")
                     prepared_text, _, cited_files = _prepare_cited_output(
                         raw_answer,
                         reference.get("chunks"),
@@ -376,6 +442,8 @@ def _make_chat_handler(ch):
                     answer_files = cited_files if send_source_files else []
                     if not answer_text:
                         answer_text = "未生成有效回答。"
+                    if not await commit_final(raw_answer or answer_text, reference):
+                        return
                     text_send_result = await ch.send_stream(
                         OutgoingMessage(
                             chat_id=msg.chat_id,
@@ -396,6 +464,8 @@ def _make_chat_handler(ch):
                     answer_text = _prepare_cited_output(visible_answer, None)[0] if ch.hides_reference_markers else visible_answer
                     if not answer_text:
                         answer_text = "未生成有效回答。"
+                    if not await commit_final(raw_answer or answer_text, reference):
+                        return
                     text_send_result = await ch.send_stream(
                         OutgoingMessage(
                             chat_id=msg.chat_id,
@@ -408,12 +478,14 @@ def _make_chat_handler(ch):
                     )
                     stream_completed = True
                     completion_succeeded = True
-                ConversationService.update_by_id(conv.id, conv.to_dict())
+                if not isolated:
+                    ConversationService.update_by_id(conv.id, conv.to_dict())
             else:
                 async for ans in async_chat(dia, history, False, **chat_kwargs):
                     structure_answer(conv, ans, message_id, conv.id)
                     raw_answer = (ans or {}).get("answer", "") or ""
                     reference = (ans or {}).get("reference") or {}
+                    requested_image = ans.get("_pi_requested_image") or reference.get("pi_image")
                     prepared_text, _, cited_files = _prepare_cited_output(
                         raw_answer,
                         reference.get("chunks"),
@@ -422,12 +494,20 @@ def _make_chat_handler(ch):
                     )
                     answer_text = prepared_text if ch.hides_reference_markers else raw_answer
                     answer_files = cited_files if send_source_files else []
-                    ConversationService.update_by_id(conv.id, conv.to_dict())
+                    if isolated:
+                        if not await commit_final(raw_answer, reference):
+                            return
+                    else:
+                        ConversationService.update_by_id(conv.id, conv.to_dict())
                     completion_succeeded = True
                     break
         except Exception as ex:
             LOGGER.exception("[%s:%s] completion failed", ch.channel_id, ch.account_id)
-            answer_text = f"**ERROR**: {ex}"
+            if terminal_committed:
+                return
+            answer_text = "本次问答未完成，请重新提问。" if isolated else f"**ERROR**: {ex}"
+            if not await commit_final(answer_text, {}):
+                return
             if stream_started:
                 try:
                     text_send_result = await ch.send_stream(
@@ -442,6 +522,8 @@ def _make_chat_handler(ch):
                     )
                     stream_completed = True
                 except Exception:
+                    if isolated:
+                        return
                     LOGGER.exception(
                         "[%s:%s] failed to finish errored stream",
                         ch.channel_id,
@@ -507,24 +589,40 @@ def _make_chat_handler(ch):
             return
 
         try:
-            resolution = await EvidenceService.resolve_for_dialog(
-                dia,
-                msg.text,
-                raw_answer,
-                valid_chunks,
-            )
-            if resolution.status == "error":
-                LOGGER.info(
-                    "[%s:%s] evidence skipped reason=resolution_error",
-                    ch.channel_id,
-                    ch.account_id,
-                )
-                return
+            if pi_history is not None and requested_image is not None:
+                if requested_image is True and len(valid_chunks) == 1:
+                    requested_image = valid_chunks[0].get("id")
+                valid_chunks = [
+                    chunk for chunk in valid_chunks
+                    if isinstance(chunk, dict) and chunk.get("id") == requested_image
+                    and chunk.get("dataset_id") in dia.kb_ids and chunk.get("document_id") and chunk.get("image_id")
+                ]
+                if len(valid_chunks) != 1:
+                    return
+                from rag.utils.base64_image import parse_storage_composite_id
+
+                selected = valid_chunks[0]
+                storage = parse_storage_composite_id(selected["image_id"])
+                if not storage or storage[0] not in {selected["dataset_id"], "imagetemps"}:
+                    return
+                used_chunk_ids = [requested_image]
+                status, duration_ms = "requested", 0.0
+            else:
+                resolution = await EvidenceService.resolve_for_dialog(dia, msg.text, raw_answer, valid_chunks)
+                if resolution.status == "error":
+                    LOGGER.info(
+                        "[%s:%s] evidence skipped reason=resolution_error",
+                        ch.channel_id,
+                        ch.account_id,
+                    )
+                    return
+                used_chunk_ids = resolution.used_chunk_ids
+                status, duration_ms = resolution.status, resolution.duration_ms
 
             saved = ConversationService.update_reference_evidence(
                 conv.id,
                 message_id,
-                resolution.used_chunk_ids,
+                used_chunk_ids,
             )
             if not saved:
                 LOGGER.warning(
@@ -538,7 +636,7 @@ def _make_chat_handler(ch):
 
             evidence_images = _images_for_used_chunks(
                 valid_chunks,
-                resolution.used_chunk_ids,
+                used_chunk_ids,
                 image_allowed=lambda chunk: ch.allows_reference_image(
                     chunk,
                     dialog_allows_pdf_images=dialog_allows_pdf_images,
@@ -552,10 +650,10 @@ def _make_chat_handler(ch):
                 ch.account_id,
                 conv.id,
                 message_id,
-                resolution.status,
-                resolution.used_chunk_ids,
+                status,
+                used_chunk_ids,
                 [image.image_id for image in evidence_images],
-                resolution.duration_ms,
+                duration_ms,
             )
             if not evidence_images:
                 LOGGER.info(
@@ -567,6 +665,7 @@ def _make_chat_handler(ch):
             await ch.send(OutgoingMessage(
                 chat_id=msg.chat_id,
                 text="",
+                reply_to_message_id=msg.message_id if isolated else None,
                 images=evidence_images,
             ))
         except Exception:

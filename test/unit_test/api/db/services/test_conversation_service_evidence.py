@@ -175,3 +175,62 @@ def test_update_reference_evidence_does_not_write_when_message_is_missing(
         is False
     )
     assert _ConversationModel.saved_reference is None
+
+
+def test_channel_claims_order_each_sender_and_merge_interleaved_answers(monkeypatch):
+    monkeypatch.setattr(conversation_module.DB, "atomic", nullcontext)
+    state = SimpleNamespace(id="group", message=[{"role": "user", "content": "old unowned"}], reference=[])
+    state.save = lambda only: 1
+    _ConversationModel.row = state
+    _ConversationModel.message = "message"
+    _ConversationModel.reference = "reference"
+
+    def claim(actor, event, attempt):
+        message = {"role": "user", "content": event, "id": attempt, "sender_id": actor, "business_id": event}
+        return ConversationService.claim_channel_turn.__wrapped__(_ConversationService, "group", message, attempt)
+
+    def commit(actor, turn, attempt):
+        return ConversationService.finish_channel_turn.__wrapped__(
+            _ConversationService, "group", actor, turn, attempt,
+            {"role": "assistant", "content": "answer " + turn, "id": turn}, {"message_id": turn, "chunks": []},
+        )
+
+    assert claim("a", "first", "t1")[0] == "run"
+    assert claim("a", "first", "retry")[0] == "skip"
+    assert claim("a", "second", "t2")[0] == "wait"
+    assert claim("b", "first", "b1")[0] == "run"
+    assert commit("b", "b1", "b1")
+    assert not commit("b", "t1", "t1")
+    assert commit("a", "t1", "t1")
+    assert claim("a", "second", "t2")[0] == "wait"  # The previous reply is being delivered.
+    ConversationService.release_channel_turn.__wrapped__(_ConversationService, "group", "t1", "t1")
+    status, messages, refs = claim("a", "second", "t2")
+    assert status == "run"
+    assert messages[-1]["id"] == "t2"
+    assert any(m.get("content") == "answer t1" for m in messages)
+    assert not commit("a", "t1", "t1")
+    assert [r["message_id"] for r in state.reference] == ["t1", "b1"]
+    assert [m.get("sender_id") for m in state.message if m["role"] == "assistant"] == ["a", "b"]
+    assert claim("a", "first", "late")[0] == "skip"
+    assert len([m for m in state.message if m.get("business_id") == "first" and m.get("role") == "user"]) == 2
+
+
+def test_channel_expired_claim_can_resume_without_publishing_two_final_replies(monkeypatch):
+    now = [1000]
+    monkeypatch.setattr(conversation_module.time, "time", lambda: now[0])
+    monkeypatch.setattr(conversation_module.DB, "atomic", nullcontext)
+    state = SimpleNamespace(message=[], reference=[], save=lambda only: 1)
+    _ConversationModel.row = state
+    _ConversationModel.message = "message"
+    _ConversationModel.reference = "reference"
+    user = {"role": "user", "content": "q", "sender_id": "a", "business_id": "e", "id": "first"}
+    claim = ConversationService.claim_channel_turn.__wrapped__
+    finish = ConversationService.finish_channel_turn.__wrapped__
+    assert claim(_ConversationService, "group", user, "first")[0] == "run"
+    now[0] += ConversationService.CHANNEL_CLAIM_SECONDS + 1
+    assert claim(_ConversationService, "group", dict(user, id="retry"), "retry")[1][-1]["id"] == "first"
+    assert not finish(_ConversationService, "group", "a", "first", "first", {}, {})
+    assert finish(_ConversationService, "group", "a", "first", "retry", {}, {})
+    now[0] += ConversationService.CHANNEL_CLAIM_SECONDS + 1
+    assert claim(_ConversationService, "group", user, "late")[0] == "skip"
+    assert len(state.message) == 2

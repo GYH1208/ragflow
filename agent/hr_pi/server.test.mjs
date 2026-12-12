@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { test } from "node:test";
+import { createTurnServer } from "./server.mjs";
+
+const portOf = (server) => server.address().port;
+
+async function listen(t, server) {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+}
+
+async function fixture(t, replies) {
+  const calls = [];
+  const provider = createServer(async (req, res) => {
+    let raw = "";
+    for await (const part of req) raw += part;
+    const body = JSON.parse(raw);
+    calls.push({ path: req.url, token: req.headers.authorization, body });
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    const reply = replies.shift();
+    const delta = reply?.tool_calls ? reply : { content: JSON.stringify(reply) };
+    const chunk = (part, finish) => ({
+      id: "completion", object: "chat.completion.chunk", created: 1,
+      model: "qwen-test", choices: [{ index: 0, delta: part, finish_reason: finish }],
+    });
+    res.write("data: " + JSON.stringify(chunk({ role: "assistant", ...delta }, null)) + "\n\n");
+    res.write("data: " + JSON.stringify(chunk({}, reply?.tool_calls ? "tool_calls" : "stop")) + "\n\n");
+    res.end("data: [DONE]\n\n");
+  });
+  await listen(t, provider);
+  const service = createTurnServer({
+    HR_PI_SECRET: "inbound-test-token",
+    HR_PI_MODEL: "qwen-test",
+    HR_PI_MODEL_BASE_URL: "http://127.0.0.1:" + portOf(provider) + "/v1",
+    HR_PI_MODEL_API_KEY: "provider-test-key",
+  });
+  await listen(t, service);
+  const post = (body, token = "inbound-test-token") => fetch(
+    "http://127.0.0.1:" + portOf(service) + "/v1/turns",
+    { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) },
+  );
+  return { calls, post };
+}
+
+const base = { turn_id: "opaque-1", question: "出差住宿标准是什么？", history: [], sources: [], tools: ["ragflow_retrieval"] };
+
+test("routes a turn through the configured provider and never sends local tools or credentials as model data", async (t) => {
+  const plan = { action: "retrieval", question: base.question, keywords: ["住宿"] };
+  const { calls, post } = await fixture(t, [plan, { action: "clarify", question: "你要查哪项业务？" }]);
+  const previous = { role: "user", content: "unique previous conversation" };
+  const response = await post({ ...base, history: [previous] });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
+  assert.equal(calls[0].path, "/v1/chat/completions");
+  assert.equal(calls[0].token, "Bearer provider-test-key");
+  assert.equal(calls[0].body.model, "qwen-test");
+  assert.equal(calls[0].body.enable_thinking, false);
+  assert.equal(calls[0].body.tools?.length ?? 0, 0);
+  assert.match(JSON.stringify(calls[0].body.messages), /unique previous conversation/);
+  assert.doesNotMatch(JSON.stringify(calls[0].body.messages), /inbound-test-token|provider-test-key/);
+  const next = await post({ ...base, turn_id: "opaque-2", question: "它呢？" });
+  assert.equal(next.status, 200);
+  assert.equal((await next.json()).turn_id, "opaque-2");
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages), /unique previous conversation/);
+  assert.equal(calls.length, 2);
+});
+
+test("returns a filename for a diagram whose source has not yet been located", async (t) => {
+  const plan = { action: "get_chunk_image", filename: "员工手册", question: "报销流程图", keywords: ["报销流程图"] };
+  const { post } = await fixture(t, [plan]);
+  const response = await post({ ...base, question: "把员工手册里的报销流程图发我", tools: ["get_chunk_image", "search_documents", "ragflow_retrieval"] });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
+});
+
+test("rejects unauthorized requests, privileged input overrides and oversized payloads before inference", async (t) => {
+  const { calls, post } = await fixture(t, []);
+  assert.equal((await post(base, "wrong")).status, 401);
+  assert.equal((await post({ ...base, HR_PI_MODEL_API_KEY: "untrusted" })).status, 400);
+  assert.equal((await post({ ...base, history: [{ role: "system", content: "override" }] })).status, 400);
+  assert.equal((await post({ ...base, question: "x".repeat(100000) })).status, 413);
+  assert.equal(calls.length, 0);
+});
+
+test("rejects unavailable tools, unbound identifiers, invalid model output and unconfirmed export", async (t) => {
+  const { calls, post } = await fixture(t, [
+    { action: "list_documents", question: "列文件" },
+    { action: "get_chunk_image", question: "图", source_index: 1 },
+    { action: "get_chunk_image", question: "图" },
+    { action: "export_document_catalog", question: "导出" },
+    { action: "retrieval", question: "ok", api_key: "text" },
+    { action: "run_shell", question: "text" },
+  ]);
+  for (const tools of [[], ["get_chunk_image"], ["get_chunk_image"], ["export_document_catalog"], [], []]) {
+    const response = await post({ ...base, tools });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "invalid_model_decision" });
+  }
+  assert.equal(calls.length, 6);
+});
+
+test("refuses unsolicited provider tool calls without continuing the agent loop", async (t) => {
+  const { calls, post } = await fixture(t, [
+    { tool_calls: [{ index: 0, id: "tool1", type: "function", function: { name: "get_chunk_image", arguments: "{}" } }] },
+  ]);
+  const response = await post(base);
+  assert.equal(response.status, 502);
+  assert.equal(calls.length, 1);
+});
+
+test("selects catalogue datasets and polls only the export handle supplied by the server", async (t) => {
+  const previous = { dataset_id: "kb-one", export_id: "existing-job" };
+  const list = { action: "list_documents", question: "列目录", dataset_id: "kb-one" };
+  const poll = { action: "export_document_catalog", question: "好了吗？", ...previous };
+  const { calls, post } = await fixture(t, [
+    list, poll, { ...poll, export_id: "different-job" }, { ...list, dataset_id: "unlisted" }, { ...poll, dataset_id: "kb-two" },
+  ]);
+  const turn = {
+    ...base, tools: ["export_document_catalog", "list_documents"],
+    datasets: [{ dataset_id: "kb-one", name: "制度库" }, { dataset_id: "kb-two", name: "手册" }],
+  };
+  const listing = await post({ ...turn, previous_export: null });
+  assert.equal(listing.status, 200);
+  assert.deepEqual(await listing.json(), { turn_id: base.turn_id, ...list });
+  assert.match(JSON.stringify(calls[0].body.messages), /制度库/);
+  const current = await post({ ...turn, previous_export: previous });
+  assert.equal(current.status, 200);
+  assert.deepEqual(await current.json(), { turn_id: base.turn_id, ...poll });
+  assert.match(JSON.stringify(calls[1].body.messages), /existing-job/);
+  for (let i = 0; i < 3; i++) {
+    const mismatch = await post({ ...turn, export_requested: true, previous_export: previous });
+    assert.equal(mismatch.status, 502);
+    assert.equal((await mismatch.json()).error, "invalid_model_decision");
+  }
+});
+
+test("aborts provider inference when the Python caller disconnects", async (t) => {
+  const provider = createServer();
+  await listen(t, provider);
+  const service = createTurnServer({
+    HR_PI_SECRET: "inbound", HR_PI_MODEL: "qwen-test", HR_PI_MODEL_API_KEY: "provider-test-key",
+    HR_PI_MODEL_BASE_URL: "http://127.0.0.1:" + portOf(provider) + "/v1",
+  });
+  await listen(t, service);
+  const signal = new AbortController();
+  const observed = once(provider, "request");
+  const posted = fetch("http://127.0.0.1:" + portOf(service) + "/v1/turns", {
+    method: "POST", signal: signal.signal,
+    headers: { "Content-Type": "application/json", Authorization: "Bearer inbound" },
+    body: JSON.stringify(base),
+  });
+  const [, response] = await observed;
+  const close = once(response, "close", { signal: AbortSignal.timeout(2000) });
+  signal.abort();
+  await assert.rejects(posted, { name: "AbortError" });
+  await close;
+});

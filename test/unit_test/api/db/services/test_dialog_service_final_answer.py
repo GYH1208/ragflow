@@ -2107,3 +2107,114 @@ def test_lightweight_pipeline_separates_expired_topic_without_model_overhead(mon
         assert final["reference"]["chunks"] == []
         assert retriever.retrieval_calls == []
         assert model.chat_calls == []
+
+
+def test_hr_pi_target_uses_evidence_once_and_exact_faq(monkeypatch):
+    from api.db.services import hr_pi_service
+    from api.db.services.hr_pi_tools import ToolResult
+
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+    seen = []
+
+    async def decide(messages, question, history, datasets):
+        seen.append(question)
+        return {"action": "retrieval", "question": "云文档的相关问题可以找谁咨询呢？"}
+
+    async def fetch(*args):
+        return ToolResult(chunks=_make_faq_kbinfos()["chunks"])
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    final, model, _ = _run_reference_async_chat(monkeypatch, answer="不应生成", kbinfos={"chunks": [], "doc_aggs": []},
+                                                messages=[{"role": "user", "content": "这个找谁？"}])
+    assert seen == ["这个找谁？"]
+    assert final["answer"].startswith("余李")
+    assert not model.chat_calls
+
+
+@pytest.mark.parametrize("mode", ["clarify", "timeout"])
+def test_pilot_clarifies_or_degrades_with_one_visible_reply(monkeypatch, mode):
+    from api.db.services import hr_pi_service
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+
+    async def decide(*args):
+        if mode == "timeout":
+            raise TimeoutError
+        return {"action": "clarify", "question": "请指定手册的版本。"}
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    events, model, _ = _run_reference_async_chat(monkeypatch, answer="两个版本混在一起",
+        kbinfos=_make_faq_kbinfos(), messages=[{"role": "user", "content": "打开手册看一下"}], stream=True)
+    visible = [e["answer"] for e in events if not e.get("final") and e.get("answer")]
+    assert len(visible) == 1 and events[-1]["answer"] == visible[0]
+    assert not model.chat_calls
+
+
+def test_target_rollback_keeps_verified_dataset_and_document_scope(monkeypatch):
+    from api.db.services import hr_pi_service
+    monkeypatch.setenv("HR_PI_ENABLED", "0")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+    for kwargs, expected in [
+        ({"_pi_access": hr_pi_service.Access(frozenset())}, "无法查询"),
+        ({"doc_ids": "another"}, "没有找到依据"),
+    ]:
+        final, model, retriever = _run_reference_async_chat(monkeypatch, answer="unscoped", kbinfos=_make_faq_kbinfos(),
+            messages=[{"role":"user", "content":"核对范围", "doc_ids":["allowed"]}], async_chat_kwargs=kwargs)
+        assert expected in final["answer"]
+        assert not model.chat_calls and not retriever.retrieval_calls
+
+
+def test_pilot_without_knowledge_template_never_generates_an_ungrounded_answer(monkeypatch):
+    from api.db.services import hr_pi_service
+    from api.db.services.hr_pi_tools import ToolResult
+
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+
+    async def decide(*args):
+        return {"action": "retrieval", "question": "订餐步骤"}
+
+    async def fetch(*args):
+        return ToolResult()
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    events, model, _ = _run_reference_async_chat(
+        monkeypatch, answer="无依据的操作", kbinfos={"chunks": [], "doc_aggs": []}, stream=True,
+        prompt_config_overrides={"system": "人事助手。", "parameters": [], "empty_response": "缺少订餐流程的依据。"},
+    )
+    assert [e["answer"] for e in events if not e.get("final")] == ["缺少订餐流程的依据。"]
+    assert events[-1]["answer"] == "缺少订餐流程的依据。"
+    assert not model.chat_calls
+
+
+def test_pilot_independent_question_keeps_retrieved_faq_verbatim_after_paraphrase(monkeypatch):
+    from api.db.services import hr_pi_service
+    from api.db.services.hr_pi_tools import ToolResult
+
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+
+    async def decide(*args):
+        return {"action": "retrieval", "question": "云文档的咨询联系人是谁？"}
+
+    async def fetch(*args):
+        return ToolResult(chunks=_make_faq_kbinfos()["chunks"])
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    messages = [
+        {"role": "user", "content": "刚才提到云文档"},
+        {"role": "assistant", "content": "我们在讨论云文档。"},
+        {"role": "user", "content": "云文档的相关问题可以找谁咨询呢？"},
+    ]
+    final, model, _ = _run_reference_async_chat(monkeypatch, answer="我另外措辞", kbinfos={}, messages=messages)
+    assert final["answer"].startswith("余李") and "[ID:" in final["answer"]
+    assert not model.chat_calls
