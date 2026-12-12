@@ -74,6 +74,7 @@ def summarize(folder, baseline=None):
     assert all(r["case_sha256"] == case_sha and r["model"] == meta["model"] for r in rows)
     streams, pairs, categories = [], [], collections.defaultdict(list)
     turn_deltas, script_deltas = collections.defaultdict(list), collections.defaultdict(list)
+    history_deltas = collections.defaultdict(list)
     private_histories, actor_returns, first_b, interleaved, foreign_citations = 0, 0, 0, 0, 0
     for script_id, s in scripts.items():
         verdicts = []
@@ -119,8 +120,14 @@ def summarize(folder, baseline=None):
         count = len(s["turns"])
         delta = sum(int(table[script_id, "pi", k]["correct"]) - int(table[script_id, "baseline", k]["correct"]) for k in range(1, count + 1))
         turn_deltas[s["group"]].append((delta, count))
+        history_pairs = []
         for step, t in enumerate(s["turns"], 1):
             pair = [table[script_id, arm, step]["correct"] for arm in ("baseline", "pi")]
+            if table[script_id, "pi", step]["history_ids"]:
+                history_pairs.append(pair)
+                categories["turns/with_history"].append(pair)
+            else:
+                categories["turns/without_history"].append(pair)
             pairs.append(pair)
             categories["turns/" + s["group"]].append(pair)
             if step == 1:
@@ -131,6 +138,7 @@ def summarize(folder, baseline=None):
                 categories["second/" + s["subtype"]].append(pair)
             else:
                 categories[f"private/{s['subtype']}/step-{step}"].append(pair)
+        history_deltas[s["group"]].append((sum(int(b) - int(a) for a, b in history_pairs), len(history_pairs)))
         categories["scripts/" + s["group"]].append(verdicts)
     concurrency = []
     for r in recorded:
@@ -152,6 +160,7 @@ def summarize(folder, baseline=None):
             "fact_with_wrong_citation": sum(bool(set(r["grading"]["cited"]) - {r["gold"]["source"]}) for r in facts),
             "clarification_turns": len(clarifications),
             "clarifications_passing_frozen_rubric": sum(r["correct"] for r in clarifications),
+            "with_history_first": distribution([r for r in selected if r["history_ids"]], "first_ms"),
             "delivered_first": distribution(delivered, "first_ms"),
             "delivered_total": distribution(delivered, "total_ms"),
             "first": distribution(selected, "first_ms"),
@@ -165,7 +174,11 @@ def summarize(folder, baseline=None):
         "scripts": paired(streams),
         "turns": paired(pairs),
         "groups": {k: paired(v) for k, v in sorted(categories.items())},
-        "paired_script_bootstrap_95pp": {"turn_delta_pi_minus_baseline": paired_interval(turn_deltas), "all_turns_script_delta_pi_minus_baseline": paired_interval(script_deltas)},
+        "paired_script_bootstrap_95pp": {
+            "turn_delta_pi_minus_baseline": paired_interval(turn_deltas),
+            "with_history_delta_pi_minus_baseline": paired_interval(history_deltas),
+            "all_turns_script_delta_pi_minus_baseline": paired_interval(script_deltas),
+        },
         "arm": arm_stats,
         "audit": {
             "verified_distinct_private_histories": private_histories,

@@ -1,0 +1,35 @@
+{
+  "same_recent": {
+    "n": 12,
+    "correct": 9,
+    "undelivered": 3,
+    "first_p95_ms": 30000,
+    "failures": [
+      "card-counter-same_recent",
+      "bamboo-duration-same_recent",
+      "lodging-A-same_recent"
+    ]
+  },
+  "same_at_cutoff": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 3720.31,
+    "failures": []
+  },
+  "same_expired": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 1238.54,
+    "failures": []
+  },
+  "new_private_chat": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 1509.57,
+    "failures": []
+  },
+  "families_all_four_correct": 9
+}

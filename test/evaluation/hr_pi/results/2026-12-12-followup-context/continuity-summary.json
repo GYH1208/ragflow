@@ -1,0 +1,35 @@
+{
+  "same_recent": {
+    "n": 12,
+    "correct": 11,
+    "undelivered": 0,
+    "first_p95_ms": 3111.37,
+    "failures": [
+      "dawn-tech-same_recent"
+    ]
+  },
+  "same_at_cutoff": {
+    "n": 12,
+    "correct": 11,
+    "undelivered": 0,
+    "first_p95_ms": 2926.38,
+    "failures": [
+      "dawn-tech-same_at_cutoff"
+    ]
+  },
+  "same_expired": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 1651.75,
+    "failures": []
+  },
+  "new_private_chat": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 990.35,
+    "failures": []
+  },
+  "families_all_four_correct": 11
+}

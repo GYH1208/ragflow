@@ -54,7 +54,7 @@ async function readTurn(req) {
 
 async function decide(turn, config, signal) {
   const agent = new Agent({
-    initialState: { model: config.model, systemPrompt, tools: [], thinkingLevel: "off" },
+    initialState: { model: config.model, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
     streamFn: (model, context, options) => stream(model, context, {
       ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
       cacheRetention: "none", disableContinuation: true, timeoutMs, maxRetries: 0,

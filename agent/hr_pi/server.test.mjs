@@ -70,6 +70,10 @@ test("routes a turn through the configured provider and never sends local tools 
   assert.equal(next.status, 200);
   assert.equal((await next.json()).turn_id, "opaque-2");
   assert.doesNotMatch(JSON.stringify(calls[1].body.messages), /unique previous conversation/);
+  assert.match(calls[0].body.messages[0].content, /最近一轮/);
+  assert.doesNotMatch(calls[1].body.messages[0].content, /最近一轮/);
+  const fresh = JSON.stringify(calls[1].body.messages.at(-1).content);
+  assert.ok(fresh.indexOf("它呢？") >= 0 && fresh.indexOf("它呢？") < fresh.indexOf("history"));
   assert.equal(calls.length, 2);
 });
 

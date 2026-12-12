@@ -1,0 +1,37 @@
+{
+  "same_recent": {
+    "n": 12,
+    "correct": 10,
+    "undelivered": 0,
+    "first_p95_ms": 3548.64,
+    "failures": [
+      "dawn-admin-same_recent",
+      "lodging-B-same_recent"
+    ]
+  },
+  "same_at_cutoff": {
+    "n": 12,
+    "correct": 10,
+    "undelivered": 0,
+    "first_p95_ms": 3347.52,
+    "failures": [
+      "dawn-admin-same_at_cutoff",
+      "lodging-B-same_at_cutoff"
+    ]
+  },
+  "same_expired": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 1018.62,
+    "failures": []
+  },
+  "new_private_chat": {
+    "n": 12,
+    "correct": 12,
+    "undelivered": 0,
+    "first_p95_ms": 1372.32,
+    "failures": []
+  },
+  "families_all_four_correct": 10
+}
