@@ -1126,9 +1126,23 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
 
     restricted = target and attachments is not None
     pi_result = None
+
+    def match_faq(chunks):
+        match = _find_exact_faq_answer(generation_question, chunks)
+        if (
+            match is None
+            and pi_decision
+            and pi_decision["action"] == "retrieval"
+            and generation_question != current_question
+            and not OBVIOUS_REFERENCE_PATTERN.search(current_question)
+        ):
+            # A paraphrase can miss a maintained FAQ. Recheck the employee's wording against this turn's retrieved source.
+            match = _find_exact_faq_answer(current_question, chunks)
+        return match
+
     if pi_decision:
         try:
-            pi_result = await hr_pi.fetch(pi_decision, dialog, attachments, history, questions[-1], datasets, access, deadline)
+            pi_result = await hr_pi.fetch(pi_decision, dialog, attachments, history, questions[-1], datasets, access, deadline, match_faq)
         except Exception as exc:
             logger.warning("HR Pi tool unavailable (%s, %s)", pi_decision["action"], type(exc).__name__)
             # MCP can fail on authorization as well as transport. Never substitute a wider credential.
@@ -1436,16 +1450,7 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
         return {"answer": think + answer, "reference": refs, "prompt": re.sub(r"\n", "  \n", prompt), "created_at": time.time()}
 
     chunks = kbinfos.get("chunks", [])
-    exact_faq = _find_exact_faq_answer(generation_question, chunks)
-    if (
-        exact_faq is None
-        and pi_decision
-        and pi_decision["action"] == "retrieval"
-        and generation_question != current_question
-        and not OBVIOUS_REFERENCE_PATTERN.search(current_question)
-    ):
-        # A paraphrase can miss a maintained FAQ. Recheck the employee's wording against this turn's retrieved source.
-        exact_faq = _find_exact_faq_answer(current_question, chunks)
+    exact_faq = match_faq(chunks)
     if exact_faq is not None:
         exact_answer, chunk_index = exact_faq
         exact_answer = _sanitize_exact_faq_answer(exact_answer)

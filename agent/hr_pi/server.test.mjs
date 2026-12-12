@@ -54,6 +54,36 @@ async function fixture(t, replies, model = "qwen-test", decisionSeconds) {
 
 const base = { turn_id: "opaque-1", question: "出差住宿标准是什么？", history: [], sources: [], tools: ["ragflow_retrieval"] };
 
+test("evidence review is bound to the supplied excerpts and remaining read-only calls", async (t) => {
+  const review = { evidence: ["只说明了交通费"], attempted: [base.question], remaining: 2 };
+  const turn = { ...base, review };
+  const retry = { action: "retry", query: "差旅 住宿 限额" };
+  const use = { action: "supported", indices: [0] };
+  const doc = { action: "document", filename: "差旅手册" };
+  const { calls, post } = await fixture(t, [retry, use, doc, retry, doc, { ...use, indices: [1] },
+    { action: "export_document_catalog", question: "导出" }, { ...retry, dataset_id: "k" }, retry]);
+  assert.deepEqual(await (await post(turn)).json(), { turn_id: base.turn_id, ...retry });
+  assert.deepEqual(await (await post({ ...turn, review: { ...review, remaining: 0 } })).json(), { turn_id: base.turn_id, ...use });
+  const named = { ...turn, question: "差旅手册里的标准？", tools: ["search_documents", "get_document_chunks"] };
+  assert.equal((await post(named)).status, 200);
+  assert.equal((await post({ ...turn, review: { ...review, remaining: 0 } })).status, 502);
+  assert.equal((await post({ ...named, review: { ...review, remaining: 1 } })).status, 502);
+  for (const request of [turn, turn, turn, base]) assert.equal((await post(request)).status, 502);
+  assert.equal((await post({ ...turn, review: { ...review, evidence: ["x".repeat(601)] } })).status, 400);
+  assert.equal((await post({ ...turn, review: { ...review, evidence: Array(25).fill("片段") } })).status, 400);
+  assert.equal(calls.length, 9);
+  assert.match(calls[0].body.messages[0].content, /supported/);
+  assert.match(JSON.stringify(calls[0].body.messages.at(-1).content), /只说明了交通费/);
+  assert.doesNotMatch(JSON.stringify(calls[8].body.messages), /只说明了交通费/);
+});
+
+test("review can select a late result from the additional page", async (t) => {
+  const use = { action: "supported", indices: [18] };
+  const { post } = await fixture(t, [use]);
+  const review = { evidence: Array(24).fill("差旅条款"), attempted: ["差旅", "住宿", "会议住宿"], remaining: 0 };
+  assert.deepEqual(await (await post({ ...base, review })).json(), { ...use, turn_id: base.turn_id });
+});
+
 function startThinking(res) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const delta = { role: "assistant", reasoning_content: "private reasoning" };
@@ -251,10 +281,10 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   assert.equal(JSON.parse(warnings.mock.calls[0].arguments[0]).reason, "client_closed");
 });
 
-test("preserves the provider default for DeepSeek V4.1 Flash routing", async (t) => {
+test("only the evidence check disables DeepSeek V4.1 Flash thinking", async (t) => {
   const model = "deepseek-v4.1-flash";
   const plan = { action: "retrieval", question: base.question };
-  const { calls, post } = await fixture(t, [plan], model);
+  const { calls, post } = await fixture(t, [plan, { action: "supported", indices: [0] }, plan], model);
   const response = await post(base);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
@@ -262,4 +292,9 @@ test("preserves the provider default for DeepSeek V4.1 Flash routing", async (t)
   assert.equal(calls[0].body.model, model);
   assert.equal(calls[0].body.enable_thinking, undefined);
   assert.equal(calls[0].body.thinking, undefined);
+  const review = { evidence: ["住宿标准"], attempted: [base.question], remaining: 2 };
+  assert.equal((await post({ ...base, review })).status, 200);
+  assert.deepEqual(calls[1].body.thinking, { type: "disabled" });
+  assert.equal((await post(base)).status, 200);
+  assert.equal(calls[2].body.thinking, undefined);
 });

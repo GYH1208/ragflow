@@ -3,12 +3,17 @@
 import json
 import os
 import re
+import unicodedata
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from itertools import zip_longest
 
 import httpx
 
 MAX_TURN_SECONDS = 60.0
+MAX_TOOL_CALLS = 3
+WEAK_SIMILARITY = 0.40
+WEAK_RERANK_SCORE = 0.60
 ORDERING = re.compile(r"订餐|订饭|点餐|预订餐食")
 ALLOWANCE = re.compile(r"误餐补贴|餐补|用餐补助")
 TOOLS = ("ragflow_retrieval", "search_documents", "get_document_chunks", "get_chunk_image", "list_knowledge_bases", "list_documents", "export_document_catalog")
@@ -44,7 +49,7 @@ async def open_tools(headers=None):
 
         async def call(name, args):
             nonlocal calls
-            if calls >= 3 or name not in TOOLS or name not in available:
+            if calls >= MAX_TOOL_CALLS or name not in TOOLS or name not in available:
                 raise ValueError("Unavailable MCP tool or tool budget exhausted")
             calls += 1
             result = await session.call_tool(name, args)
@@ -97,7 +102,95 @@ def normalize_chunks(rows, kb_ids, doc_ids, document=None):
     return out
 
 
-async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", datasets=None):
+def _needs_review(question, chunks, reranked):
+    if not chunks:
+        return True
+    # Similarity is a hint to ask Pi, never a reason to discard a source by itself.
+    best = chunks[0]
+    # RAGFlow exposes the reranker score in vector_similarity only when reranking is enabled.
+    if 0 < (best["similarity"] or 0) < WEAK_SIMILARITY and not (reranked and (best["vector_similarity"] or 0) >= WEAK_RERANK_SCORE):
+        return True
+
+    # Unscored and high-scoring results can still be about the wrong business.
+    def terms(text):
+        text = text.casefold()
+        return set(re.findall(r"(?=([\u3400-\u9fff]{2}))", text)) | set(re.findall(r"[a-z0-9]{2,}", text))
+
+    requested = terms(question)
+    return bool(requested) and all(requested.isdisjoint(terms(c["content_with_weight"][:2000])) for c in chunks[:3])
+
+
+def _query_key(text):
+    return re.sub(r"\W+", "", unicodedata.normalize("NFKC", text).casefold())
+
+
+def _merge_evidence(new, previous):
+    # Interleave so that complementary evidence from the first page remains selectable.
+    unique = {}
+    for pair in zip_longest(new, previous):
+        for row in pair:
+            if row and row["content_with_weight"].strip():
+                unique.setdefault((row["kb_id"], row["doc_id"], row["chunk_id"]), row)
+    return list(unique.values())
+
+
+async def _find_document(call, filename, kb_ids, doc_ids):
+    found = await call("search_documents", {"query": filename, "dataset_ids": kb_ids, "limit": 20})
+    docs = [d for d in found["documents"] if d["dataset_id"] in kb_ids and (doc_ids is None or d["document_id"] in doc_ids)]
+    truncated = found.get("query_info", {}).get("scan_truncated") or found.get("total_matches", len(docs)) > len(found["documents"])
+    if len(docs) != 1 or truncated:
+        return None, "找到多份可能的文件，请补充完整文件名或知识库名称。" if docs else "未找到这份文件，请确认文件名。"
+    return docs[0], ""
+
+
+async def _review_retrieval(question, chunks, attempted, *, review, exact_match, retry, read_document, unranked):
+    missing = ToolResult(answer="当前资料不足以确认这一点，请补充具体办理事项、条件或文件名。")
+    remaining = MAX_TOOL_CALLS - len(attempted)
+    supplemented = False
+    chunks = [row for row in chunks if row["content_with_weight"].strip()]
+    while True:
+        if chunks and exact_match and exact_match(chunks):
+            return ToolResult(chunks=chunks)
+        if not chunks and not remaining:
+            return missing
+        # Compare two pages after a retry without doubling the excerpt budget.
+        candidates = chunks[: 24 if supplemented else 12]
+        limit = min(600, 7200 // max(1, len(candidates)))
+        excerpts = [r["content_with_weight"].strip()[:limit] for r in candidates]
+        plan = await review(question, excerpts, attempted.copy(), remaining)
+        action = plan.get("action")
+        if action == "supported":
+            indices = plan.get("indices")
+            if not isinstance(indices, list) or not indices or any(type(i) is not int or not 0 <= i < len(candidates) for i in indices):
+                return missing
+            # A sufficient first page may have complementary conditions outside the selected excerpts.
+            return ToolResult(chunks=[candidates[i] for i in dict.fromkeys(indices)] if supplemented else chunks)
+        if action == "retry" and remaining:
+            query = plan.get("query")
+            if not isinstance(query, str) or len(query) > 256 or not _query_key(query) or _query_key(query) in {_query_key(q) for q in attempted}:
+                return missing
+            new = await retry(query.strip())
+            remaining -= 1
+        elif action == "insufficient" and supplemented and remaining == 1 and unranked:
+            # A reranker can suppress a relevant clause. Try the standalone question once without it.
+            new = await unranked()
+            remaining -= 1
+        elif action == "document" and remaining >= 2:
+            filename = plan.get("filename")
+            if not isinstance(filename, str) or not filename.strip() or len(filename) > 128 or filename not in question:
+                return missing
+            document = await read_document(filename)
+            if document.answer:
+                return document
+            new = document.chunks
+            remaining -= 2
+        else:
+            return missing
+        supplemented = True
+        chunks = _merge_evidence(new, candidates)
+
+
+async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", datasets=None, review=None, exact_match=None):
     action = decision["action"]
     kb_ids = list(dialog.kb_ids or [])
     if not kb_ids or doc_ids == []:
@@ -113,7 +206,15 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
     if source and (source["dataset_id"] not in kb_ids or (doc_ids is not None and source["document_id"] not in doc_ids)):
         source = None
 
-    async def retrieve(target_docs, search_text=None, *, target_kbs=None):
+    attempted = []
+
+    def filter_topic(rows):
+        if action == "retrieval" and ORDERING.search(decision["question"]) and not ALLOWANCE.search(decision["question"]):
+            # Meal allowance clauses alone do not establish how to order a meal.
+            return [r for r in rows if not ALLOWANCE.search(r["content_with_weight"]) or ORDERING.search(r["content_with_weight"])]
+        return rows
+
+    async def retrieve(target_docs, search_text=None, *, target_kbs=None, rerank=True):
         scope = target_kbs or kb_ids
         args = {
             "question": search_text or query or decision["question"],
@@ -125,14 +226,11 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
             "similarity_threshold": dialog.similarity_threshold,
             "vector_similarity_weight": dialog.vector_similarity_weight,
         }
-        if dialog.rerank_id:
+        if rerank and dialog.rerank_id:
             args["rerank_id"] = dialog.rerank_id
+        attempted.append(args["question"])
         payload = await call("ragflow_retrieval", args)
-        rows = normalize_chunks(payload["chunks"], scope, target_docs)
-        if action == "retrieval" and ORDERING.search(decision["question"]) and not ALLOWANCE.search(decision["question"]):
-            # Meal allowance clauses alone do not establish how to order a meal.
-            rows = [r for r in rows if not ALLOWANCE.search(r["content_with_weight"]) or ORDERING.search(r["content_with_weight"])]
-        return rows
+        return filter_topic(normalize_chunks(payload["chunks"], scope, target_docs))
 
     if action == "retrieval":
         question = decision["question"]
@@ -143,6 +241,28 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
             chunks = await retrieve([source["document_id"]], f"{title} {question}", target_kbs=[source["dataset_id"]])
         elif not chunks and query and query != question:
             chunks = await retrieve(doc_ids, question)
+        if review and _needs_review(question, chunks, dialog.rerank_id):
+
+            async def read_document(filename):
+                doc, error = await _find_document(call, filename, kb_ids, doc_ids)
+                if not doc:
+                    return ToolResult(answer=error)
+                kb, doc_id = doc["dataset_id"], doc["document_id"]
+                data = await call("get_document_chunks", {"dataset_id": kb, "document_id": doc_id, "page": 1, "page_size": 8})
+                if data["document"]["document_id"] != doc_id or data["document"].get("dataset_id", kb) != kb:
+                    raise ValueError("Document source mismatch")
+                return ToolResult(chunks=filter_topic(normalize_chunks(data["chunks"], [kb], [doc_id], data["document"])))
+
+            return await _review_retrieval(
+                question,
+                chunks,
+                attempted,
+                review=review,
+                exact_match=exact_match,
+                retry=lambda text: retrieve(doc_ids, text),
+                read_document=read_document,
+                unranked=(lambda: retrieve(doc_ids, question, rerank=False)) if dialog.rerank_id else None,
+            )
         return ToolResult(chunks=chunks)
     if action == "list_knowledge_bases":
         data = await call(action, {"page": page, "page_size": 50})
@@ -177,11 +297,9 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
     if source and not filename:
         doc = {"dataset_id": source["dataset_id"], "document_id": source["document_id"], "name": source.get("document_name", "")}
     elif filename:
-        found = await call("search_documents", {"query": filename, "dataset_ids": kb_ids, "limit": 20})
-        docs = [d for d in found["documents"] if d["dataset_id"] in kb_ids and (doc_ids is None or d["document_id"] in doc_ids)]
-        if len(docs) != 1 or found.get("query_info", {}).get("scan_truncated") or found.get("total_matches", len(docs)) > len(found["documents"]):
-            return ToolResult(answer="找到多份可能的文件，请补充完整文件名或知识库名称。" if docs else "未找到这份文件，请确认文件名。")
-        doc = docs[0]
+        doc, error = await _find_document(call, filename, kb_ids, doc_ids)
+        if not doc:
+            return ToolResult(answer=error)
     else:
         return ToolResult(answer="请告诉我需要查看的文件名或章节。")
 

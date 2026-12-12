@@ -50,6 +50,10 @@ def fixed_reply(messages):
     if content.startswith("{"):
         turn = json.loads(content)
         question = turn["question"]
+        if "evidence" in turn:
+            matches = {row[3] for row in rows(question)}
+            indices = [i for i, excerpt in enumerate(turn["evidence"]) if excerpt in matches]
+            return json.dumps({"action": "supported", "indices": indices} if indices else {"action": "insufficient"})
         document = re.search(r"《([^》]+)》", question)
         if document:
             return json.dumps({"action": "get_document_chunks", "filename": document[1], "question": question}, ensure_ascii=False)

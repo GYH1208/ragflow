@@ -1,12 +1,13 @@
 """Scoring regression tests. All prompts, references and keys are synthetic."""
 
-from contextlib import ExitStack
+from contextlib import ExitStack, asynccontextmanager
+from types import SimpleNamespace
 
 import httpx
 import pytest
 
 from test.evaluation.hr_pi.replay import CASES, UNAVAILABLE, check, ds, measure, prepare, trace_calls
-from test.evaluation.hr_pi.snapshot import CORPUS, python_chunk
+from test.evaluation.hr_pi.snapshot import CORPUS, mcp_chunk, python_chunk
 from test.evaluation.hr_pi.summarize import pair_rows, percentile
 
 
@@ -18,6 +19,55 @@ def test_exact_faq_requires_verbatim_text_and_actual_cited_chunk():
     assert not check(case, case["exact"] + " [ID:1]", refs)
     assert not check(case, "紫藤窗口。 [ID:0]", refs)
     assert not check(case, case["exact"], refs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("recover", [True, False])
+async def test_weak_first_page_can_recover_a_cited_faq_without_streaming_a_guess(monkeypatch, recover):
+    from api.db.services import hr_pi_service as pi
+
+    case = next(c for c in CASES if c["id"] == "card-faq")
+    requests = []
+    queries = []
+
+    async def request(payload):
+        requests.append(payload)
+        if "review" not in payload:
+            return {"turn_id": payload["turn_id"], "action": "retrieval", "question": case["question"]}
+        if len(requests) == 2:
+            return {"action": "retry", "query": "工牌补办 受理地点"}
+        return {"action": "insufficient"}
+
+    @asynccontextmanager
+    async def session(headers):
+        async def call(name, args):
+            assert name == "ragflow_retrieval"
+            queries.append(args["question"])
+            row = mcp_chunk(CORPUS[0] if recover and len(queries) > 1 else CORPUS[1])
+            return {"chunks": [{**row, "similarity": 0.22, "document_metadata": {"private": "hidden"}}]}
+
+        yield call
+
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-synthetic")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-synthetic")
+    monkeypatch.setenv("HR_PI_MODEL", "qwen-synthetic")
+    monkeypatch.setattr(pi, "_request_pi", request)
+    monkeypatch.setattr(pi, "open_tools", session)
+    # Neither an exact FAQ nor an unresolved request should invoke the answer model.
+    model = SimpleNamespace(max_length=8192, calls=[])
+    with ExitStack() as stack:
+        dialog = prepare(stack, model)
+        result = await measure(case, "pi", model, dialog, 0)
+    assert not result["error"]
+    assert queries == [case["question"], "工牌补办 受理地点"]
+    assert requests[1]["review"]["evidence"] == [CORPUS[1][-1]]
+    assert not requests[1]["history"] and not requests[1]["sources"]
+    assert "hidden" not in str(requests[1]) and "doc-archive" not in str(requests[1])
+    assert len(requests) == (2 if recover else 3)
+    if recover:
+        assert result["correct"] and result["docs"] == ["doc-card"]
+    else:
+        assert "不足以确认" in result["answer"] and not result["docs"]
 
 
 def test_ambiguity_needs_a_targeted_clarification():

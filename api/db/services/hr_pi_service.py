@@ -131,13 +131,23 @@ def seconds_budget():
     return max(0.1, min(MAX_TURN_SECONDS, float(os.getenv("HR_PI_TIMEOUT_SECONDS", str(MAX_TURN_SECONDS)))))
 
 
-async def decide(messages, question, history, datasets):
-    started = asyncio.get_running_loop().time()
+async def _request_pi(payload):
     secret = os.environ["HR_PI_SECRET"]
     url = os.environ.get("HR_PI_URL", "http://127.0.0.1:17943")
     parsed = urlsplit(url)
     if not secret or parsed.scheme != "http" or parsed.hostname not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("Invalid local Pi service configuration")
+    async with httpx.AsyncClient(timeout=seconds_budget(), trust_env=False, follow_redirects=False) as client:
+        response = await client.post(url.rstrip("/") + "/v1/turns", json=payload, headers={"Authorization": "Bearer " + secret})
+        response.raise_for_status()
+        decision = response.json()
+    if not isinstance(decision, dict) or decision.get("turn_id") != payload["turn_id"]:
+        raise ValueError("Invalid Pi response")
+    return decision
+
+
+async def decide(messages, question, history, datasets):
+    started = asyncio.get_running_loop().time()
     turn_id = uuid.uuid4().hex
     active = select_refinement_messages(select_active_messages(messages))
     sources = [
@@ -155,11 +165,8 @@ async def decide(messages, question, history, datasets):
         "previous_export": history.export,
         "export_requested": explicit_export or bool(history.export),
     }
-    async with httpx.AsyncClient(timeout=seconds_budget(), trust_env=False, follow_redirects=False) as client:
-        response = await client.post(url.rstrip("/") + "/v1/turns", json=payload, headers={"Authorization": "Bearer " + secret})
-        response.raise_for_status()
-        decision = response.json()
-    if not isinstance(decision, dict) or decision.get("turn_id") != turn_id or decision.get("action") not in {*TOOLS[1:], "retrieval", "clarify"}:
+    decision = await _request_pi(payload)
+    if decision.get("action") not in {*TOOLS[1:], "retrieval", "clarify"}:
         raise ValueError("Invalid Pi decision")
     if not isinstance(decision.get("question"), str) or not 0 < len(decision["question"].strip()) <= 8192:
         raise ValueError("Invalid Pi question")
@@ -169,10 +176,31 @@ async def decide(messages, question, history, datasets):
     return decision
 
 
-async def fetch(decision, dialog, doc_ids, history, query, datasets, access, deadline):
+async def review_evidence(question, excerpts, attempted, remaining):
+    # Deliberately omit history, row identifiers, metadata and the credential used by MCP.
     started = asyncio.get_running_loop().time()
+    plan = await _request_pi(
+        {
+            "turn_id": uuid.uuid4().hex,
+            "question": question,
+            "history": [],
+            "sources": [],
+            "tools": ["ragflow_retrieval", "search_documents", "get_document_chunks"],
+            "review": {"evidence": excerpts, "attempted": [q[:512] for q in attempted], "remaining": remaining},
+        }
+    )
+    if plan.get("action") not in {"supported", "retry", "document", "insufficient"}:
+        raise ValueError("Invalid Pi review")
+    logger.info("HR Pi evidence review action=%s remaining=%d elapsed_ms=%.1f", plan["action"], remaining, (asyncio.get_running_loop().time() - started) * 1000)
+    return plan
+
+
+async def fetch(decision, dialog, doc_ids, history, query, datasets, access, deadline, exact_match=None):
+    started = asyncio.get_running_loop().time()
+    # The exact-only fallback after an unavailable Pi has no validated turn ID.
+    review = review_evidence if decision.get("turn_id") else None
     async with asyncio.timeout_at(deadline), open_tools(access.headers) as call:
-        result = await execute_tools(call, decision, dialog, doc_ids, history, query=query, datasets=datasets)
+        result = await execute_tools(call, decision, dialog, doc_ids, history, query=query, datasets=datasets, review=review, exact_match=exact_match)
     logger.info("HR Pi tools turn=%s action=%s chunks=%d elapsed_ms=%.1f", decision.get("turn_id", ""), decision["action"], len(result.chunks), (asyncio.get_running_loop().time() - started) * 1000)
     return result
 

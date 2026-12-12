@@ -62,8 +62,12 @@ async function decide(turn, config, signal) {
   // Only record timings and counts. Provider errors and deltas may contain HR data.
   const metrics = {};
   if (/^[a-f0-9]{32}$/.test(turn.turn_id)) metrics.turn_id = turn.turn_id;
+  // Keep routing unchanged. The bounded excerpt check only needs a short selection or search request.
+  const turnModel = turn.review && config.model.id === "deepseek-v4.1-flash"
+    ? { ...config.model, reasoning: true, compat: { ...config.model.compat, thinkingFormat: "deepseek" } }
+    : config.model;
   const agent = new Agent({
-    initialState: { model: config.model, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
+    initialState: { model: turnModel, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
     streamFn: (model, context, options) => stream(model, context, {
       ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
       cacheRetention: "none", disableContinuation: true, timeoutMs: config.timeoutMs, maxRetries: 0,
