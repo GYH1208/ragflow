@@ -1,3 +1,5 @@
+import asyncio
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -7,9 +9,31 @@ from api.db.services import hr_pi_service as pi
 
 def test_decision_and_tools_share_a_configurable_budget(monkeypatch):
     monkeypatch.delenv("HR_PI_TIMEOUT_SECONDS", raising=False)
-    assert pi.seconds_budget() == 17
-    monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", "15")
-    assert pi.seconds_budget() == 15
+    assert pi.seconds_budget() == 60
+    for configured, expected in [("15", 15), ("45", 45), ("60", 60), ("120", 60), ("0", 0.1)]:
+        monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", configured)
+        assert pi.seconds_budget() == expected
+
+
+@pytest.mark.asyncio
+async def test_mcp_setup_uses_the_deadline_remaining_after_the_decision(monkeypatch):
+    closed = False
+
+    @asynccontextmanager
+    async def stalled_session(headers):
+        nonlocal closed
+        try:
+            await asyncio.Event().wait()
+            yield
+        finally:
+            closed = True
+
+    monkeypatch.setattr(pi, "open_tools", stalled_session)
+    deadline = asyncio.get_running_loop().time() + 0.02
+    async with asyncio.timeout(1):
+        with pytest.raises(TimeoutError):
+            await pi.fetch({"action": "retrieval"}, None, None, pi.PiHistory(), "question", {}, pi.Access(), deadline)
+    assert closed
 
 
 def test_gate_requires_enabled_and_both_ids(monkeypatch):
@@ -240,18 +264,16 @@ def test_reference_uses_only_requested_metadata_and_unambiguous_dataset_ids(monk
 )
 @pytest.mark.asyncio
 async def test_open_tools_selects_endpoint_for_authenticated_credential(monkeypatch, headers, dedicated, expected):
-    from contextlib import asynccontextmanager
-
     from mcp.client import streamable_http
 
+    monkeypatch.delenv("HR_PI_TIMEOUT_SECONDS", raising=False)
     monkeypatch.setenv("HR_PI_MCP_URL", "http://regular.test")
     monkeypatch.setenv("HR_PI_WORKBUDDY_MCP_URL", dedicated)
     observed = []
 
     @asynccontextmanager
     async def observe(url, http_client):
-        assert http_client.timeout.read == 7
-        assert http_client.timeout.connect == 5
+        assert http_client.timeout.as_dict() == dict.fromkeys(("connect", "read", "write", "pool"), 60)
         observed.append((url, http_client.headers.get(next(iter(headers)))))
         raise RuntimeError("end test before network access")
         yield

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import httpx
 from itsdangerous import BadData, URLSafeSerializer
 
-from api.db.services.hr_pi_tools import TOOLS, execute_tools, open_tools
+from api.db.services.hr_pi_tools import MAX_TURN_SECONDS, TOOLS, execute_tools, open_tools
 from rag.prompts.multiturn import select_active_messages, select_refinement_messages
 
 logger = logging.getLogger(__name__)
@@ -128,7 +128,7 @@ def combined_doc_ids(request_docs, message_docs):
 
 def seconds_budget():
     # The Pi decision and all subsequent MCP calls share a single deadline.
-    return max(0.1, min(30.0, float(os.getenv("HR_PI_TIMEOUT_SECONDS", "17"))))
+    return max(0.1, min(MAX_TURN_SECONDS, float(os.getenv("HR_PI_TIMEOUT_SECONDS", str(MAX_TURN_SECONDS)))))
 
 
 async def decide(messages, question, history, datasets):

@@ -105,24 +105,30 @@ test("records a stalled thinking stream at the real decision deadline", async (t
   assert.equal(failures[0].first_text_ms, undefined);
 });
 
-test("default decision window accepts a valid answer after eight seconds", async (t) => {
+test("the default one-minute decision window accepts a reply past twelve seconds", async (t) => {
   const plan = { action: "retrieval", question: base.question };
   const { post, failures, service } = await fixture(t, [(res) => {
     startThinking(res);
     setTimeout(() => {
       const chunk = { choices: [{ index: 0, delta: { content: JSON.stringify(plan) }, finish_reason: "stop" }] };
       res.end("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n");
-    }, 8500);
+    }, 13_000);
   }], "deepseek-v4.1-flash");
-  assert.equal(service.requestTimeout, 12000);
+  assert.equal(service.requestTimeout, 60_000);
   const response = await post(base);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
   assert.deepEqual(failures, []);
 });
 
+test("accepts an explicit one-minute timeout", async (t) => {
+  const { service } = await fixture(t, [], "qwen-test", "60");
+  assert.equal(service.requestTimeout, 60_000);
+});
+
 test("rejects an invalid decision timeout at startup", async (t) => {
   await assert.rejects(fixture(t, [], "qwen-test", "invalid"), /HR_PI_DECISION_TIMEOUT_SECONDS/);
+  await assert.rejects(fixture(t, [], "qwen-test", "61"), /HR_PI_DECISION_TIMEOUT_SECONDS/);
 });
 
 test("routes a turn through the configured provider and never sends local tools or credentials as model data", async (t) => {

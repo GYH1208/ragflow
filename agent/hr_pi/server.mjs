@@ -5,6 +5,7 @@ import { stream } from "@earendil-works/pi-ai/api/openai-completions";
 import { modelInput, parseDecision, systemPrompt, validTurn } from "./protocol.mjs";
 
 const bodyLimit = 65536;
+const maxDecisionSeconds = 60;
 const digest = (value) => createHash("sha256").update(value).digest();
 
 function reply(res, status, body) {
@@ -22,8 +23,8 @@ function settings(env) {
     throw new Error("Invalid HR_PI_MODEL_BASE_URL");
   }
   // Python's shared deadline also covers the MCP calls after this decision.
-  const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? 12);
-  if (!Number.isFinite(seconds) || seconds < 0.1 || seconds > 30) throw new Error("Invalid HR_PI_DECISION_TIMEOUT_SECONDS");
+  const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? maxDecisionSeconds);
+  if (!Number.isFinite(seconds) || seconds < 0.1 || seconds > maxDecisionSeconds) throw new Error("Invalid HR_PI_DECISION_TIMEOUT_SECONDS");
   return {
     timeoutMs: Math.round(seconds * 1000),
     auth: digest("Bearer " + env.HR_PI_SECRET),

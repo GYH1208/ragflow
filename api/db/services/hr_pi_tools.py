@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 import httpx
 
+MAX_TURN_SECONDS = 60.0
 ORDERING = re.compile(r"订餐|订饭|点餐|预订餐食")
 ALLOWANCE = re.compile(r"误餐补贴|餐补|用餐补助")
 TOOLS = ("ragflow_retrieval", "search_documents", "get_document_chunks", "get_chunk_image", "list_knowledge_bases", "list_documents", "export_document_catalog")
@@ -31,10 +32,9 @@ async def open_tools(headers=None):
     employee_url = os.getenv("HR_PI_WORKBUDDY_MCP_URL") if headers and "x-oneid-access-token" in headers else None
     url = employee_url or os.environ["HR_PI_MCP_URL"]
     headers = headers or {"Authorization": "Bearer " + os.environ["HR_PI_MCP_TOKEN"]}
-    # A slow search can pause between reads. The shared deadline still bounds all tool calls.
-    timeout = httpx.Timeout(5.0, read=7.0)
+    # The enclosing turn deadline includes setup and all tool calls. Avoid a shorter idle timeout.
     async with (
-        httpx.AsyncClient(headers=headers, trust_env=False, follow_redirects=False, timeout=timeout) as client,
+        httpx.AsyncClient(headers=headers, trust_env=False, follow_redirects=False, timeout=MAX_TURN_SECONDS) as client,
         streamable_http_client(url, http_client=client) as (reader, writer, _),
         ClientSession(reader, writer) as session,
     ):

@@ -136,7 +136,7 @@ async def evaluate(stack, options, output):
     from mcp import ClientSession
     from test.evaluation.hr_pi.media_fixture import file_bytes, image_bytes
     from test.evaluation.hr_pi.media_gateway import LocalGateway
-    from test.evaluation.hr_pi.replay import Model, ds, prepare, trace_calls
+    from test.evaluation.hr_pi.replay import DEADLINE, Model, ds, prepare, trace_calls
     from test.evaluation.hr_pi.snapshot import Retriever
 
     model = Model(os.environ["HR_PI_MODEL_BASE_URL"], os.environ["HR_PI_MODEL_API_KEY"], os.environ["HR_PI_MODEL"])
@@ -226,7 +226,7 @@ async def evaluate(stack, options, output):
 
                 with patch.object(pi, "decide", observe_history), patch.object(ClientSession, "call_tool", observe_payload), trace_calls("pi", trace):
                     await peer.incoming(case)
-                    await asyncio.wait_for(finished.wait(), 45)
+                    await asyncio.wait_for(finished.wait(), DEADLINE)
                 row = score(case, peer, store, trace)
                 print(json.dumps(row, ensure_ascii=False), file=output, flush=True)
                 print(case.id, row["passed"], row["first_text_ms"], file=sys.stderr, flush=True)

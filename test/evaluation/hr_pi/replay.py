@@ -19,6 +19,7 @@ os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("POLARS_SKIP_CPU_CHECK", "1")
 from api.channels.bootstrap import _select_channel_history
+from api.db.services.hr_pi_tools import MAX_TURN_SECONDS
 from test.evaluation.hr_pi.snapshot import KB, Retriever
 from test.unit_test.api.db.services.test_dialog_service_final_answer import _make_dialog
 from test.unit_test.api.db.services.test_dialog_service_final_answer import dialog_service as ds
@@ -26,7 +27,8 @@ from test.unit_test.api.db.services.test_dialog_service_final_answer import dial
 HERE = Path(__file__).parent
 CASES = json.loads((HERE / "cases.json").read_text())
 HOLDOUT = json.loads((HERE / "holdout.json").read_text())
-DEADLINE = 30
+# Observe the entire Pi/MCP window plus time for the final answer, equally for both arms.
+DEADLINE = MAX_TURN_SECONDS + 30
 CITATION = re.compile(r"\[(?:ID:)?(\d+)\]")
 UNAVAILABLE = {
     "暂时无法完成查询，请稍后重试。",
