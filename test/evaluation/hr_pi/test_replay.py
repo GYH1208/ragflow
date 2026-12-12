@@ -2,9 +2,10 @@
 
 from contextlib import ExitStack
 
+import httpx
 import pytest
 
-from test.evaluation.hr_pi.replay import CASES, UNAVAILABLE, check, ds, measure, prepare
+from test.evaluation.hr_pi.replay import CASES, UNAVAILABLE, check, ds, measure, prepare, trace_calls
 from test.evaluation.hr_pi.snapshot import CORPUS, python_chunk
 from test.evaluation.hr_pi.summarize import pair_rows, percentile
 
@@ -39,6 +40,34 @@ def test_pairs_reject_unmatched_or_duplicate_arms():
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (b'{"error":"invalid_model_decision"}', "invalid_model_decision"),
+        (b'{"error":"provider_unavailable"}', "provider_unavailable"),
+        (b'{"error":"private upstream message"}', None),
+        (b'{"error":["private"]}', None),
+        (b"private proxy error", None),
+    ],
+)
+async def test_failed_decision_records_duration_and_only_known_error_codes(monkeypatch, body, expected):
+    from api.db.services import hr_pi_service
+
+    async def failed():
+        request = httpx.Request("POST", "http://localhost/v1/turns")
+        httpx.Response(502, content=body, request=request).raise_for_status()
+
+    monkeypatch.setattr(hr_pi_service, "decide", failed)
+    trace = {"pi_attempts": 0}
+    with trace_calls("pi", trace), pytest.raises(httpx.HTTPStatusError):
+        await hr_pi_service.decide()
+    assert trace["pi_http_status"] == 502
+    assert trace["pi_elapsed_ms"] >= 0
+    assert trace.get("pi_error_code") == expected
+    assert "private" not in str(trace)
+
+
+@pytest.mark.asyncio
 async def test_ambiguous_named_file_decision_timeout_never_answers_unselected_versions(monkeypatch):
     from api.db.services import hr_pi_service
 
@@ -68,6 +97,7 @@ async def test_ambiguous_named_file_decision_timeout_never_answers_unselected_ve
         case = next(c for c in CASES if c["id"] == "ambiguous-doc")
         result = await measure(case, "pi", model, dialog, 0)
     assert result["trace"]["pi_error"] == "TimeoutError"
+    assert result["trace"]["pi_elapsed_ms"] >= 0
     assert result["error"] in {None, "service_error_only"} and result["answer"]
     assert not result["docs"]
     assert all(number not in result["answer"] for number in ("29", "13"))

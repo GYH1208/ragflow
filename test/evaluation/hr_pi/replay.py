@@ -13,6 +13,8 @@ from time import perf_counter
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import httpx
+
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("POLARS_SKIP_CPU_CHECK", "1")
@@ -121,6 +123,18 @@ def prepare(stack, model):
     return dialog
 
 
+def _pi_error_code(response):
+    # Never persist arbitrary model, proxy or gateway messages in evaluation traces.
+    try:
+        body = response.json()
+    except (ValueError, httpx.ResponseNotRead):
+        return None
+    code = body.get("error") if isinstance(body, dict) else None
+    if code in ("invalid_model_decision", "provider_unavailable", "timeout", "overloaded", "unauthorized", "invalid_turn", "body_too_large", "expected_json", "not_found"):
+        return code
+    return None
+
+
 @contextmanager
 def trace_calls(arm, trace):
     # Observe real decisions and successful/failed MCP calls without substituting their results.
@@ -140,13 +154,18 @@ def trace_calls(arm, trace):
 
             async def observe_decision(*args, **kwargs):
                 trace["pi_attempts"] += 1
+                started = perf_counter()
                 try:
                     result = await real_decide(*args, **kwargs)
                 except BaseException as exc:
                     trace["pi_error"] = type(exc).__name__
-                    if getattr(exc, "response", None) is not None:
+                    if isinstance(exc, httpx.HTTPStatusError):
                         trace["pi_http_status"] = exc.response.status_code
+                        if code := _pi_error_code(exc.response):
+                            trace["pi_error_code"] = code
                     raise
+                finally:
+                    trace["pi_elapsed_ms"] = round((perf_counter() - started) * 1000, 2)
                 trace["action"] = result["action"]
                 trace["decision_question"] = result["question"]
                 if "source_index" in result:

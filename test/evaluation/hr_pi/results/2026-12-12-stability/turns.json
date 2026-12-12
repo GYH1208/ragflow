@@ -1,0 +1,168 @@
+[
+  {
+    "turn_id": "D16-continuation",
+    "question": "领取备用钥匙时还要出示哪张卡？",
+    "history": [
+      {
+        "role": "user",
+        "content": "新配储物柜钥匙在哪个台领？"
+      },
+      {
+        "role": "assistant",
+        "content": "新配钥匙在槐花钥匙台领取 [ID:0]。领取备用钥匙时需出示柜门编号卡 [ID:0]。"
+      }
+    ],
+    "sources": [
+      {
+        "dataset_id": "kb-synthetic",
+        "document_id": "doc-policy-16",
+        "chunk_id": "policy-16",
+        "document_name": "储物柜使用工作指引.pdf",
+        "has_image": false
+      }
+    ],
+    "tools": [
+      "ragflow_retrieval",
+      "search_documents",
+      "get_document_chunks",
+      "get_chunk_image",
+      "list_knowledge_bases",
+      "list_documents",
+      "export_document_catalog"
+    ],
+    "datasets": [
+      {
+        "dataset_id": "kb-synthetic",
+        "name": "合成制度库"
+      }
+    ],
+    "previous_export": null,
+    "export_requested": false
+  },
+  {
+    "turn_id": "F05",
+    "question": "那签到时给工作人员看哪个号？",
+    "history": [
+      {
+        "role": "user",
+        "content": "培训报名是从哪个站点进去？"
+      },
+      {
+        "role": "assistant",
+        "content": "培训报名入口是木棉学习站[ID:0]。"
+      },
+      {
+        "role": "user",
+        "content": "提交申请时要上传谁写的什么材料？"
+      },
+      {
+        "role": "assistant",
+        "content": "提交培训报名申请时，须上传**主管推荐函**，即由主管出具的推荐材料[ID:0]。"
+      },
+      {
+        "role": "user",
+        "content": "我还要预订会议室，跟别人时间撞了找谁协调？"
+      },
+      {
+        "role": "assistant",
+        "content": "会议室预订出现时间冲突时，请找石榴会务台协调处理[ID:0]。"
+      }
+    ],
+    "sources": [
+      {
+        "dataset_id": "kb-synthetic",
+        "document_id": "doc-policy-13",
+        "chunk_id": "policy-13",
+        "document_name": "会议室预订工作指引.pdf",
+        "has_image": false
+      },
+      {
+        "dataset_id": "kb-synthetic",
+        "document_id": "doc-policy-05",
+        "chunk_id": "policy-05",
+        "document_name": "培训报名工作指引.pdf",
+        "has_image": false
+      }
+    ],
+    "tools": [
+      "ragflow_retrieval",
+      "search_documents",
+      "get_document_chunks",
+      "get_chunk_image",
+      "list_knowledge_bases",
+      "list_documents",
+      "export_document_catalog"
+    ],
+    "datasets": [
+      {
+        "dataset_id": "kb-synthetic",
+        "name": "合成制度库"
+      }
+    ],
+    "previous_export": null,
+    "export_requested": false
+  },
+  {
+    "turn_id": "F07",
+    "question": "再问开头的事，我是夜班，按多少算？",
+    "history": [
+      {
+        "role": "user",
+        "content": "到时候做报账凭证的单子叫什么？"
+      },
+      {
+        "role": "assistant",
+        "content": "报账凭证是“就餐流水单”[ID:0]。"
+      },
+      {
+        "role": "user",
+        "content": "我还要办病假销假，需要哪个岗确认？"
+      },
+      {
+        "role": "assistant",
+        "content": "病休后由琉璃考勤岗确认销假，并须提交复岗证明[ID:0]。"
+      },
+      {
+        "role": "user",
+        "content": "确认的时候要我交哪份证明？"
+      },
+      {
+        "role": "assistant",
+        "content": "办理病假销假确认时，须提交**复岗证明**，由琉璃考勤岗确认销假[ID:0]。"
+      }
+    ],
+    "sources": [
+      {
+        "dataset_id": "kb-synthetic",
+        "document_id": "doc-policy-15",
+        "chunk_id": "policy-15",
+        "document_name": "病假销假工作指引.pdf",
+        "has_image": false
+      },
+      {
+        "dataset_id": "kb-synthetic",
+        "document_id": "doc-policy-07",
+        "chunk_id": "policy-07",
+        "document_name": "餐费补贴工作指引.pdf",
+        "has_image": false
+      }
+    ],
+    "tools": [
+      "ragflow_retrieval",
+      "search_documents",
+      "get_document_chunks",
+      "get_chunk_image",
+      "list_knowledge_bases",
+      "list_documents",
+      "export_document_catalog"
+    ],
+    "datasets": [
+      {
+        "dataset_id": "kb-synthetic",
+        "name": "合成制度库"
+      }
+    ],
+    "previous_export": null,
+    "export_requested": false
+  }
+]

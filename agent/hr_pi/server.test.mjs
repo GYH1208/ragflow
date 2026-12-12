@@ -17,13 +17,16 @@ async function listen(t, server) {
 
 async function fixture(t, replies, model = "qwen-test") {
   const calls = [];
+  const failures = [];
+  t.mock.method(console, "warn", (line) => failures.push(JSON.parse(line)));
   const provider = createServer(async (req, res) => {
     let raw = "";
     for await (const part of req) raw += part;
     const body = JSON.parse(raw);
     calls.push({ path: req.url, token: req.headers.authorization, body });
-    res.writeHead(200, { "Content-Type": "text/event-stream" });
     const reply = replies.shift();
+    if (typeof reply === "function") return reply(res);
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
     const delta = reply?.tool_calls ? reply : { content: JSON.stringify(reply) };
     const chunk = (part, finish) => ({
       id: "completion", object: "chat.completion.chunk", created: 1,
@@ -45,10 +48,59 @@ async function fixture(t, replies, model = "qwen-test") {
     "http://127.0.0.1:" + portOf(service) + "/v1/turns",
     { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) },
   );
-  return { calls, post };
+  return { calls, post, failures };
 }
 
 const base = { turn_id: "opaque-1", question: "出差住宿标准是什么？", history: [], sources: [], tools: ["ragflow_retrieval"] };
+
+function startThinking(res) {
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  const delta = { role: "assistant", reasoning_content: "private reasoning" };
+  res.write("data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null }] }) + "\n\n");
+}
+
+test("distinguishes truncated thinking, rejected decisions and upstream failure without logging content", async (t) => {
+  const { post, failures } = await fixture(t, [
+    (res) => {
+      startThinking(res);
+      const usage = { prompt_tokens: 64, completion_tokens: 768, completion_tokens_details: { reasoning_tokens: 768 } };
+      const end = { choices: [{ index: 0, delta: {}, finish_reason: "length" }], usage };
+      res.end("data: " + JSON.stringify(end) + "\n\ndata: [DONE]\n\n");
+    },
+    { action: "unavailable", question: "private output" },
+    (res) => res.writeHead(429).end("private error detail"),
+    { action: "retrieval", question: base.question },
+  ], "deepseek-v4.1-flash");
+  const turn_id = "a".repeat(32);
+  for (const [index, error] of ["invalid_model_decision", "invalid_model_decision", "provider_unavailable"].entries()) {
+    const response = await post(index ? base : { ...base, turn_id });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error });
+  }
+  assert.equal((await post(base)).status, 200);
+  assert.deepEqual(failures.map((f) => f.reason), ["token_limit", "invalid_model_decision", "provider_unavailable"]);
+  const [limit, invalid, unavailable] = failures;
+  assert.equal(limit.turn_id, turn_id);
+  assert.equal(limit.provider_status, 200);
+  assert.equal(limit.output_tokens, 768);
+  assert.equal(limit.reasoning_tokens, 768);
+  assert.ok(limit.headers_ms <= limit.first_thinking_ms && limit.first_thinking_ms <= limit.elapsed_ms);
+  assert.equal(limit.first_text_ms, undefined);
+  assert.ok(invalid.first_text_ms >= 0);
+  assert.equal(unavailable.provider_status, 429);
+  assert.doesNotMatch(JSON.stringify(failures), /private|出差|opaque|inbound-test-token|provider-test-key/);
+});
+
+test("records a stalled thinking stream at the real decision deadline", async (t) => {
+  const { post, failures } = await fixture(t, [startThinking], "deepseek-v4.1-flash");
+  const response = await post(base);
+  assert.equal(response.status, 504);
+  assert.deepEqual(await response.json(), { error: "timeout" });
+  assert.equal(failures.length, 1);
+  assert.equal(failures[0].reason, "timeout");
+  assert.ok(failures[0].first_thinking_ms >= 0);
+  assert.equal(failures[0].first_text_ms, undefined);
+});
 
 test("routes a turn through the configured provider and never sends local tools or credentials as model data", async (t) => {
   const plan = { action: "retrieval", question: base.question, keywords: ["住宿"] };
@@ -147,6 +199,7 @@ test("selects catalogue datasets and polls only the export handle supplied by th
 });
 
 test("aborts provider inference when the Python caller disconnects", async (t) => {
+  const warnings = t.mock.method(console, "warn", () => {});
   const provider = createServer();
   await listen(t, provider);
   const service = createTurnServer({
@@ -166,6 +219,7 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   signal.abort();
   await assert.rejects(posted, { name: "AbortError" });
   await close;
+  assert.equal(JSON.parse(warnings.mock.calls[0].arguments[0]).reason, "client_closed");
 });
 
 test("preserves the provider default for DeepSeek V4.1 Flash routing", async (t) => {

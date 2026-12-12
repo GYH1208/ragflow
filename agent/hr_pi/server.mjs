@@ -53,27 +53,59 @@ async function readTurn(req) {
 }
 
 async function decide(turn, config, signal) {
+  const start = performance.now();
+  const elapsed = () => Math.round(performance.now() - start);
+  // Only record timings and counts. Provider errors and deltas may contain HR data.
+  const metrics = {};
+  if (/^[a-f0-9]{32}$/.test(turn.turn_id)) metrics.turn_id = turn.turn_id;
   const agent = new Agent({
     initialState: { model: config.model, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
     streamFn: (model, context, options) => stream(model, context, {
       ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
       cacheRetention: "none", disableContinuation: true, timeoutMs, maxRetries: 0,
+      onResponse: ({ status }) => {
+        metrics.headers_ms = elapsed();
+        if (Number.isInteger(status)) metrics.provider_status = status;
+      },
     }),
     finishTurn: () => ({ action: "end" }),
   });
-  signal.throwIfAborted();
-  const abort = () => agent.abort();
+  agent.subscribe((event) => {
+    if (event.type !== "message_update") return;
+    const type = event.assistantMessageEvent?.type;
+    if (type === "thinking_delta") metrics.first_thinking_ms ??= elapsed();
+    if (type === "text_delta") metrics.first_text_ms ??= elapsed();
+  });
+  const report = (reason) => console.warn(JSON.stringify({ event: "hr_pi_decision_failed", reason, elapsed_ms: elapsed(), ...metrics }));
+  // A caller may close its process as soon as the request is cancelled.
+  // Capture the timing before waiting for the provider stream to unwind.
+  const abort = () => {
+    agent.abort();
+    report(signal.reason?.name === "TimeoutError" ? "timeout" : "client_closed");
+  };
+  if (signal.aborted) {
+    abort();
+    signal.throwIfAborted();
+  }
+  let failure = "provider_unavailable";
   signal.addEventListener("abort", abort, { once: true });
   try {
     await agent.prompt(modelInput(turn));
     signal.throwIfAborted();
     const message = agent.state.messages.findLast((item) => item.role === "assistant");
     if (message?.stopReason === "error") throw new Error("Provider unavailable");
+    const usage = message?.usage;
+    if (Number.isSafeInteger(usage?.output)) metrics.output_tokens = usage.output;
+    if (Number.isSafeInteger(usage?.reasoning)) metrics.reasoning_tokens = usage.reasoning;
+    failure = message?.stopReason === "length" ? "token_limit" : "invalid_model_decision";
     if (message?.stopReason !== "stop" || message.content.some((part) => part.type === "toolCall")) return null;
     const raw = message.content.filter((part) => part.type === "text").map((part) => part.text).join("");
-    return parseDecision(raw, turn);
+    const decision = parseDecision(raw, turn);
+    if (decision) failure = null;
+    return decision;
   } finally {
     signal.removeEventListener("abort", abort);
+    if (failure && !signal.aborted) report(failure);
   }
 }
 
