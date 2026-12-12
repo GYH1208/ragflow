@@ -2220,8 +2220,8 @@ def test_pilot_independent_question_keeps_retrieved_faq_verbatim_after_paraphras
     assert not model.chat_calls
 
 
-@pytest.mark.parametrize("enabled", [True, False])
-def test_hr_personal_conditions_are_applied_only_to_pilot_generation(monkeypatch, enabled):
+@pytest.mark.parametrize("enabled,followup", [(False, False), (True, False), (True, True)])
+def test_hr_personal_conditions_are_applied_only_to_pilot_generation(monkeypatch, enabled, followup):
     from api.db.services import hr_pi_service
     from api.db.services.hr_pi_tools import ToolResult
 
@@ -2237,15 +2237,67 @@ def test_hr_personal_conditions_are_applied_only_to_pilot_generation(monkeypatch
 
     monkeypatch.setattr(hr_pi_service, "decide", decide)
     monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    question = "那夜班呢？" if followup else "我是夜班，工作餐能领多少？"
+    history = [{"role": "user", "content": "工作餐标准？"}, {"role": "assistant", "content": "旧答案金额"}] if followup else []
     _, model, _ = _run_reference_async_chat(
         monkeypatch,
         answer="按当前班次执行 [ID:0]",
         kbinfos=_make_reference_kbinfos(),
-        messages=[{"role": "user", "content": "我是夜班，工作餐能领多少？"}],
+        messages=[*history, {"role": "user", "content": question}],
         prompt_config_overrides={"lightweight_qa": True},
     )
     assert len(model.chat_calls) == 1
     system, messages, *_ = model.chat_calls[0]
     assert ("只回答匹配的档次" in system) is enabled
-    if enabled:
+    assert ("先给结论" in system) is enabled
+    assert ("只答这次追问" in system) is enabled
+    if followup:
+        assert "一句完整的话" in system
+        assert messages[-1]["role"] == "user" and messages[-1]["content"].endswith(question)
+        assert "夜班人员的工作餐补贴是多少？" in messages[-1]["content"]
+        assert question not in system and "旧答案金额" not in str(model.chat_calls)
+    elif enabled:
         assert messages[-1]["content"] == "夜班人员的工作餐补贴是多少？"
+
+
+@pytest.mark.parametrize(
+    "enabled,channel,model_name,factory,expect_disabled",
+    [
+        (True, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", True),
+        (False, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", False),
+        (True, False, "deepseek-v4.1-flash", "Tongyi-Qianwen", False),
+        (True, True, "qwen3.8-flash", "Tongyi-Qianwen", False),
+        (True, True, "deepseek-v4.1-flash", "OpenAI", False),
+    ],
+)
+def test_hr_fast_answer_only_applies_to_requested_bailian_flash_replies(monkeypatch, enabled, channel, model_name, factory, expect_disabled):
+    from api.db.services import hr_pi_service
+    from api.db.services.hr_pi_tools import ToolResult
+
+    monkeypatch.setenv("HR_PI_ENABLED", "1" if enabled else "0")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+    monkeypatch.setitem(_LLM_CONFIG, "llm_name", model_name)
+    monkeypatch.setitem(_LLM_CONFIG, "llm_factory", factory)
+
+    async def decide(*args):
+        return {"action": "retrieval", "question": "外出时在哪里打卡？"}
+
+    async def fetch(*args):
+        return ToolResult(chunks=_make_reference_kbinfos()["chunks"])
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    settings = {"extra_body": {"existing": True}}
+    _, model, _ = _run_reference_async_chat(
+        monkeypatch,
+        answer="外出时在现场打卡 [ID:0]。",
+        kbinfos=_make_reference_kbinfos(),
+        stream=True,
+        dialog_llm_setting=settings,
+        async_chat_kwargs={"_channel_disable_thinking": channel},
+    )
+    assert len(model.chat_calls) == 1
+    body = model.chat_calls[0][2]["extra_body"]
+    assert body.get("thinking") == ({"type": "disabled"} if expect_disabled else None)
+    assert body["existing"] and settings == {"extra_body": {"existing": True}}

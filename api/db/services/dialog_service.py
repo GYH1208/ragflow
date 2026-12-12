@@ -1297,10 +1297,19 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     if knowledge_text:
         kwargs["knowledge"] = "\n------\n" + knowledge_text
     system_content = prompt_config["system"].format(**kwargs) + attachments_
+    answer_question = generation_question
     if lightweight_qa:
         system_content += "\n\n" + load_prompt("lightweight_qa")
     if pilot and pi_decision and pi_decision["action"] == "retrieval":
         system_content += "\n\n" + load_prompt("hr_pi_personal_qa")
+        if any(message.get("role") == "user" for message in messages[:-1]):
+            system_content += "\n\n" + load_prompt("hr_pi_followup_qa")
+            if current_question != generation_question:
+                answer_question = f"补全后的问题：{generation_question}\n员工原话：{current_question}"
+        # Bailian's DeepSeek endpoint needs the explicit flag for the answer, independently of Pi routing.
+        answer_model = llm_model_config.get("llm_name") or dialog.llm_id or ""
+        if gen_conf.get("_disable_thinking") and factory == "Tongyi-Qianwen" and answer_model.split("@", 1)[0].lower() == "deepseek-v4.1-flash":
+            gen_conf["extra_body"] = {**(gen_conf.get("extra_body") or {}), "thinking": {"type": "disabled"}}
     # If knowledge was retrieved but the template has no {knowledge}
     # placeholder, auto-append it so the LLM still sees the context.
     if knowledges and "{knowledge}" not in prompt_config.get("system", ""):
@@ -1314,7 +1323,7 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     )
     if include_references:
         prompt4citation = citation_prompt()
-    msg.append({"role": "user", "content": generation_question})
+    msg.append({"role": "user", "content": answer_question})
     used_token_count, msg = message_fit_in(msg, int(max_tokens * 0.95))
     if llm_model_config["model_type"] == "chat" and image_attachments:
         convert_last_user_msg_to_multimodal(msg, image_attachments, factory)

@@ -57,7 +57,7 @@ def fixed_reply(messages):
         document = re.search(r"《([^》]+)》", question)
         if document:
             return json.dumps({"action": "get_document_chunks", "filename": document[1], "question": question}, ensure_ascii=False)
-        if question.startswith(("这个", "那谁")) and not turn["history"]:
+        if question.startswith(("这个", "那谁")) and not (turn.get("last_turn") or turn.get("history")):
             return json.dumps({"action": "clarify", "question": "你想了解哪项业务？"}, ensure_ascii=False)
         return json.dumps({"action": "retrieval", "question": question}, ensure_ascii=False)
     blocks = re.findall(r"└── Content:\n([^\n]+)", system)

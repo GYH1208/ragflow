@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { test } from "node:test";
 import { createTurnServer } from "./server.mjs";
+import { modelInput } from "./protocol.mjs";
 
 const portOf = (server) => server.address().port;
 
@@ -53,6 +54,21 @@ async function fixture(t, replies, model = "qwen-test", decisionSeconds) {
 }
 
 const base = { turn_id: "opaque-1", question: "出差住宿标准是什么？", history: [], sources: [], tools: ["ragflow_retrieval"] };
+
+test("keeps the last exchange distinct from earlier topics without dropping explicit references", () => {
+  const earlier = [{ role: "user", content: "如何报销？" }, { role: "assistant", content: "请提交报销单。" }];
+  const previous = [{ role: "user", content: "怎么分摊？" }, { role: "assistant", content: "选择承担部门。" }];
+  const history = [...earlier, ...previous];
+  for (const question of ["几十条能一起操作吗？", "再说回报销，需要原件吗？"]) {
+    const input = JSON.parse(modelInput({ ...base, history, question }));
+    assert.deepEqual(input.earlier, earlier);
+    assert.deepEqual(input.last_turn, previous);
+    assert.equal(input.history, undefined);
+    assert.equal(input.question, question);
+  }
+  assert.deepEqual(JSON.parse(modelInput({ ...base, history: [previous[0]] })).last_turn, [previous[0]]);
+  assert.deepEqual(JSON.parse(modelInput(base)).history, []);
+});
 
 test("evidence review is bound to the supplied excerpts and remaining read-only calls", async (t) => {
   const review = { evidence: ["只说明了交通费"], attempted: [base.question], remaining: 2 };
@@ -182,6 +198,8 @@ test("routes a turn through the configured provider and never sends local tools 
   assert.equal((await next.json()).turn_id, "opaque-2");
   assert.doesNotMatch(JSON.stringify(calls[1].body.messages), /unique previous conversation/);
   assert.match(calls[0].body.messages[0].content, /最近一轮/);
+  assert.match(calls[0].body.messages[0].content, /只问一句/);
+  assert.match(calls[1].body.messages[0].content, /省略了单据名称/);
   assert.doesNotMatch(calls[1].body.messages[0].content, /最近一轮/);
   const fresh = JSON.stringify(calls[1].body.messages.at(-1).content);
   assert.ok(fresh.indexOf("它呢？") >= 0 && fresh.indexOf("它呢？") < fresh.indexOf("history"));
