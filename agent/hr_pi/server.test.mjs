@@ -62,7 +62,9 @@ test("routes a turn through the configured provider and never sends local tools 
   assert.equal(calls[0].body.model, "qwen-test");
   assert.equal(calls[0].body.enable_thinking, false);
   assert.equal(calls[0].body.tools?.length ?? 0, 0);
-  assert.match(JSON.stringify(calls[0].body.messages), /unique previous conversation/);
+  const input = JSON.stringify(calls[0].body.messages.at(-1).content);
+  assert.match(input, /unique previous conversation/);
+  assert.ok(input.indexOf(previous.content) < input.indexOf(base.question), "read the history before the current question");
   assert.doesNotMatch(JSON.stringify(calls[0].body.messages), /inbound-test-token|provider-test-key/);
   const next = await post({ ...base, turn_id: "opaque-2", question: "它呢？" });
   assert.equal(next.status, 200);

@@ -46,10 +46,11 @@ export function parseDecision(raw, turn) {
 
 export function modelInput(turn) {
   return JSON.stringify({
-    question: turn.question, history: turn.history, sources: turn.sources,
+    sources: turn.sources,
     tools: turn.tools.filter((name) => tools.includes(name)),
     datasets: turn.datasets ?? [], previous_export: turn.previous_export ?? null,
     export_requested: turn.export_requested === true,
+    history: turn.history, question: turn.question,
   });
 }
 

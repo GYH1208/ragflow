@@ -2218,3 +2218,34 @@ def test_pilot_independent_question_keeps_retrieved_faq_verbatim_after_paraphras
     final, model, _ = _run_reference_async_chat(monkeypatch, answer="我另外措辞", kbinfos={}, messages=messages)
     assert final["answer"].startswith("余李") and "[ID:" in final["answer"]
     assert not model.chat_calls
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_hr_personal_conditions_are_applied_only_to_pilot_generation(monkeypatch, enabled):
+    from api.db.services import hr_pi_service
+    from api.db.services.hr_pi_tools import ToolResult
+
+    monkeypatch.setenv("HR_PI_ENABLED", "1" if enabled else "0")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+
+    async def decide(*args):
+        return {"action": "retrieval", "question": "夜班人员的工作餐补贴是多少？"}
+
+    async def fetch(*args):
+        return ToolResult(chunks=_make_reference_kbinfos()["chunks"])
+
+    monkeypatch.setattr(hr_pi_service, "decide", decide)
+    monkeypatch.setattr(hr_pi_service, "fetch", fetch)
+    _, model, _ = _run_reference_async_chat(
+        monkeypatch,
+        answer="按当前班次执行 [ID:0]",
+        kbinfos=_make_reference_kbinfos(),
+        messages=[{"role": "user", "content": "我是夜班，工作餐能领多少？"}],
+        prompt_config_overrides={"lightweight_qa": True},
+    )
+    assert len(model.chat_calls) == 1
+    system, messages, *_ = model.chat_calls[0]
+    assert ("只回答匹配的档次" in system) is enabled
+    if enabled:
+        assert messages[-1]["content"] == "夜班人员的工作餐补贴是多少？"

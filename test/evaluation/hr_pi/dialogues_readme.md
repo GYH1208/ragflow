@@ -30,3 +30,20 @@ python -m test.evaluation.hr_pi.dialogues_summary /tmp/hr-pi-private-run
 ```
 
 回放的模型、端点、进程数、源码指纹与起止时间在结果目录的 `run.json`。固定样本 SHA-256 为 `153a34b8fb1ece72091e71c277c4600f1e2a928644b6141672bf3f0b78a49cc4`。
+
+## 五轮换题与回指
+
+[补充剧本](return_cases.json) 沿用相同的 16 份虚构制度，另写 8 组 40 个问题。每组为同一名虚拟员工的五轮私聊。第 1 轮询问事项 A，第 2 轮省略对象追问材料，第 3 轮改问事项 B，第 4 轮省略对象追问 B，第 5 轮回指最初的 A 并给出具体条件。每轮都核对事实和对应文件。每轮进入频道的用户问题最多为四条，包含当前问题。汇总时逐一验证历史 ID、前轮回答摘要和引用范围，第 5 轮只允许看到第 2 至 4 轮的对话。
+
+```bash
+python -m test.evaluation.hr_pi.dialogues verify --suite return
+python -m test.evaluation.hr_pi.dialogues launch --suite return --workers 2 --output /tmp/hr-pi-return
+python -m test.evaluation.hr_pi.dialogues_summary /tmp/hr-pi-return
+```
+
+若只修改 Pi 路径，可用 `--pi-only` 重新生成该臂的多轮历史，汇总时显式指定前一轮完整对照目录。程序会校验样本、模型端点、引用和每轮历史。对照答案来自先前运行，每个实验臂的耗时反映各自运行条件，两个时间段的延迟只能作参考。输出中 `timing` 仅统计本次执行的 Pi，`separate_baseline` 保存对照运行清单的 SHA-256。省略 `--suite return` 即可用同一方式复核原始 64 组剧本。
+
+```bash
+python -m test.evaluation.hr_pi.dialogues launch --suite return --pi-only --workers 1 --output /tmp/hr-pi-return-recheck
+python -m test.evaluation.hr_pi.dialogues_summary /tmp/hr-pi-return-recheck --baseline /tmp/hr-pi-return
+```

@@ -1285,6 +1285,8 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
     system_content = prompt_config["system"].format(**kwargs) + attachments_
     if lightweight_qa:
         system_content += "\n\n" + load_prompt("lightweight_qa")
+    if pilot and pi_decision and pi_decision["action"] == "retrieval":
+        system_content += "\n\n" + load_prompt("hr_pi_personal_qa")
     # If knowledge was retrieved but the template has no {knowledge}
     # placeholder, auto-append it so the LLM still sees the context.
     if knowledges and "{knowledge}" not in prompt_config.get("system", ""):

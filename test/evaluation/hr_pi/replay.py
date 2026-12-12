@@ -26,7 +26,6 @@ CASES = json.loads((HERE / "cases.json").read_text())
 HOLDOUT = json.loads((HERE / "holdout.json").read_text())
 DEADLINE = 30
 CITATION = re.compile(r"\[(?:ID:)?(\d+)\]")
-logging.getLogger().setLevel(logging.ERROR)
 UNAVAILABLE = {
     "暂时无法完成查询，请稍后重试。",
     "本次资料查询未完成，请稍后重试。",
@@ -93,6 +92,10 @@ def check(case, answer, refs):
 
 
 def prepare(stack, model):
+    # Importing the replay helpers must not silence unrelated tests or application logs.
+    logger = logging.getLogger()
+    stack.callback(logger.setLevel, logger.level)
+    logger.setLevel(logging.ERROR)
     fake = SimpleNamespace(id=KB, tenant_id="tenant-synthetic", name="合成制度库", parser_id="general", chunk_num=7, embd_id="local", tenant_embd_id="local")
     dialog = _make_dialog(model)
     dialog.id = "dialog-synthetic"
@@ -158,9 +161,7 @@ def trace_calls(arm, trace):
                         trace["tools"].append(name)
                         result = await call(name, arguments)
                         if name == "ragflow_retrieval":
-                            trace.setdefault("retrievals", []).append(
-                                {"question": arguments["question"], "document_ids": arguments["document_ids"], "hits": len(result.get("chunks", []))}
-                            )
+                            trace.setdefault("retrievals", []).append({"question": arguments["question"], "document_ids": arguments["document_ids"], "hits": len(result.get("chunks", []))})
                         if name in {"ragflow_retrieval", "get_document_chunks"}:
                             trace.setdefault("evidence_ids", []).extend(row.get("id") for row in result.get("chunks", []))
                         return result

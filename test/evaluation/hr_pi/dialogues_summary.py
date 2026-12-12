@@ -9,7 +9,7 @@ import random
 import statistics
 from pathlib import Path
 
-from test.evaluation.hr_pi.dialogues import CASE_SHA256, INPUTS, verify
+from test.evaluation.hr_pi.dialogues import CASE_SHA256, verify
 
 
 def distribution(rows, field):
@@ -45,15 +45,33 @@ def paired_interval(script_deltas):
     return [round(draws[124], 2), round(draws[4874], 2)]
 
 
-def summarize(folder):
-    verify()
-    scripts = {s["id"]: s for s in INPUTS["scripts"]}
-    rows = [json.loads(line) for p in sorted(folder.glob("shard-*.jsonl")) for line in p.read_text().splitlines()]
-    table = {(r["id"], r["arm"], r["turn"]): r for r in rows}
-    assert len(rows) == len(table) == 320
+def read_rows(folder):
+    return [json.loads(line) for p in sorted(folder.glob("shard-*.jsonl")) for line in p.read_text().splitlines()]
+
+
+def summarize(folder, baseline=None):
     meta = json.loads((folder / "run.json").read_text())
-    assert meta["case_sha256"] == CASE_SHA256 and meta["exit_codes"] == [0] * meta["workers"]
-    assert all(r["case_sha256"] == CASE_SHA256 and r["model"] == meta["model"] for r in rows)
+    suite = meta.get("suite", "original")
+    cases, case_sha = verify(suite)
+    scripts = {s["id"]: s for s in cases}
+    recorded = read_rows(folder)
+    rows = recorded
+    if meta.get("pi_only"):
+        if not baseline:
+            raise ValueError("Supply the paired control folder with --baseline")
+        control = json.loads((baseline / "run.json").read_text())
+        assert not control.get("pi_only") and control["exit_codes"] == [0] * control["workers"]
+        assert all(control[k] == meta[k] for k in ("model", "model_host", "model_path", "case_sha256"))
+        assert control.get("corpus_file_sha256", CASE_SHA256) == CASE_SHA256
+        assert all(r["arm"] == "pi" for r in recorded)
+        rows = recorded + [r for r in read_rows(baseline) if r["arm"] == "baseline"]
+    elif baseline:
+        raise ValueError("A paired run already includes its own control")
+    table = {(r["id"], r["arm"], r["turn"]): r for r in rows}
+    assert len(rows) == len(table) == 2 * sum(len(s["turns"]) for s in cases)
+    assert meta.get("corpus_file_sha256", CASE_SHA256) == CASE_SHA256
+    assert meta["case_sha256"] == case_sha and meta["exit_codes"] == [0] * meta["workers"]
+    assert all(r["case_sha256"] == case_sha and r["model"] == meta["model"] for r in rows)
     streams, pairs, categories = [], [], collections.defaultdict(list)
     turn_deltas, script_deltas = collections.defaultdict(list), collections.defaultdict(list)
     private_histories, actor_returns, first_b, interleaved, foreign_citations = 0, 0, 0, 0, 0
@@ -69,14 +87,16 @@ def summarize(folder):
                 assert dest == f"dm-{script_id}-{gold['actor']}"
                 actor_history = history[dest]
                 expected_ids, assistant_hashes = [], []
-                for mid, answer in actor_history:
+                # Channel input contains at most four user messages including the current one.
+                for mid, answer, _ in actor_history[-3:]:
                     expected_ids.append(mid)
                     if answer:
                         expected_ids.append(mid)
                         assistant_hashes.append(hashlib.sha256(answer.encode()).hexdigest())
                 assert expected_ids == r["history_ids"]
                 assert assistant_hashes == r["history_assistant_sha256"]
-                assert set(r["prior_sources"]) <= actor_source_ids[dest]
+                allowed = {chunk["id"] for _, _, chunks in actor_history[-3:] for chunk in chunks}
+                assert set(r["prior_sources"]) <= allowed
                 if actor_history:
                     actor_returns += 1
                 if r["group"] == "speaker":
@@ -90,7 +110,7 @@ def summarize(folder):
                         # AND cannot be the gold source of the current turn.
                         foreign = set().union(*(v for k, v in actor_source_ids.items() if k != dest))
                         foreign_citations += bool(own_docs & (foreign - {gold.get("source")}))
-                actor_history.append((f"{r['session']}-{r['turn']}", r["answer"]))
+                actor_history.append((f"{r['session']}-{r['turn']}", r["answer"], r["reference_chunks"]))
                 actor_source_ids[dest].update(c["id"] for c in r["reference_chunks"])
             private_histories += len(history)
             verdicts.append(all(r["correct"] for r in actual))
@@ -105,13 +125,15 @@ def summarize(folder):
             categories["turns/" + s["group"]].append(pair)
             if step == 1:
                 categories["opener"].append(pair)
+            elif suite == "return":
+                categories[f"return/step-{step}"].append(pair)
             elif s["group"] != "speaker":
                 categories["second/" + s["subtype"]].append(pair)
             else:
                 categories[f"private/{s['subtype']}/step-{step}"].append(pair)
         categories["scripts/" + s["group"]].append(verdicts)
     concurrency = []
-    for r in rows:
+    for r in recorded:
         concurrency.extend(((r["started"], 1), (r["finished"], -1)))
     peak = current = 0
     for _, change in sorted(concurrency):
@@ -154,15 +176,17 @@ def summarize(folder):
         },
         "timing": {
             "wall_seconds": round(meta["finished"] - meta["started"], 2),
-            "first_to_last_turn_seconds": round(max(r["finished"] for r in rows) - min(r["started"] for r in rows), 2),
+            "first_to_last_turn_seconds": round(max(r["finished"] for r in recorded) - min(r["started"] for r in recorded), 2),
             "peak_in_flight_async_chat": peak,
         },
-        "case_sha256": CASE_SHA256,
+        **({"separate_baseline": {"run_sha256": hashlib.sha256((baseline / "run.json").read_bytes()).hexdigest(), "timing_scope": "pi_only"}} if baseline else {}),
+        "case_sha256": case_sha,
     }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
+    parser.add_argument("--baseline", type=Path)
     args = parser.parse_args()
-    print(json.dumps(summarize(args.folder), ensure_ascii=False, indent=2))
+    print(json.dumps(summarize(args.folder, args.baseline), ensure_ascii=False, indent=2))

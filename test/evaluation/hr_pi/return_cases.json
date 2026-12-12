@@ -1,0 +1,442 @@
+[
+  {
+    "id": "F01",
+    "topic": "工牌补办",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "工牌弄丢了想补一张，哪个窗口负责？",
+        "source": "policy-01",
+        "require": [
+          "紫藤"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "去之前我得准备什么单据？",
+        "source": "policy-01",
+        "require": [
+          "工牌挂失单"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "另外我得续停车证，谁给办？",
+        "source": "policy-09",
+        "require": [
+          "月桂"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "那申请表后头附哪一页？",
+        "source": "policy-09",
+        "require": [
+          "车辆登记页"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "再回到我最初问的那件事，丢失的话收我多少钱？",
+        "source": "policy-01",
+        "require": [
+          "37|三十七"
+        ],
+        "forbid": [
+          "12元|十二元"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F02",
+    "topic": "档案调阅",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "公司档案想调出来看，找哪个岗？",
+        "source": "policy-02",
+        "require": [
+          "蓝松"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "得出示哪份书面授权才行？",
+        "source": "policy-02",
+        "require": [
+          "调阅授权书"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "还有件事，访客登记找哪儿？",
+        "source": "policy-10",
+        "require": [
+          "丁香"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "核验的时候要报哪个号码？",
+        "source": "policy-10",
+        "require": [
+          "来访预约号"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "回到第一件事，纸质的借出后最多能放几天？",
+        "source": "policy-02",
+        "require": [
+          "9天|九天"
+        ],
+        "forbid": [
+          "3天|三天"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F03",
+    "topic": "合同用印",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "合同用印到复核这步是谁负责？",
+        "source": "policy-03",
+        "require": [
+          "银杏"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "送过去审的时候需要加上哪一页？",
+        "source": "policy-03",
+        "require": [
+          "合同定稿页"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "顺便问下，公司外寄快递拿到哪里交？",
+        "source": "policy-11",
+        "require": [
+          "山茶"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "填面单的时候哪个编码必填？",
+        "source": "policy-11",
+        "require": [
+          "寄件成本码"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "说回最早问的那个，批量办要等几个小时？",
+        "source": "policy-03",
+        "require": [
+          "11小时|十一小时"
+        ],
+        "forbid": [
+          "(?<!1)4小时|四小时"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F04",
+    "topic": "差旅住宿",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "出差的住宿费发票送到哪儿报？",
+        "source": "policy-04",
+        "require": [
+          "海棠"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "除了发票还得交什么清单？",
+        "source": "policy-04",
+        "require": [
+          "住宿结算清单"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "换个问题，工服在哪量尺寸？",
+        "source": "policy-12",
+        "require": [
+          "云杉"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "去领的时候要拿什么卡？",
+        "source": "policy-12",
+        "require": [
+          "工服尺码卡"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "再说一开始那个问题，乙类城市一晚最高多少？",
+        "source": "policy-04",
+        "require": [
+          "273|二百七十三"
+        ],
+        "forbid": [
+          "416|四百一十六"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F05",
+    "topic": "培训报名",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "培训报名是从哪个站点进去？",
+        "source": "policy-05",
+        "require": [
+          "木棉"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "提交申请时要上传谁写的什么材料？",
+        "source": "policy-05",
+        "require": [
+          "主管.*推荐函|推荐函.*主管"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "我还要预订会议室，跟别人时间撞了找谁协调？",
+        "source": "policy-13",
+        "require": [
+          "石榴"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "那签到时给工作人员看哪个号？",
+        "source": "policy-13",
+        "require": [
+          "会议确认号"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "回到我最先问的事情，线上课最迟提前几天？",
+        "source": "policy-05",
+        "require": [
+          "2天|两天|二天"
+        ],
+        "forbid": [
+          "8天|八天"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F06",
+    "topic": "班车乘坐",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "班车座位安排冲突了，能找谁处理？",
+        "source": "policy-06",
+        "require": [
+          "白杨"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "出发上车的时候给看哪个码？",
+        "source": "policy-06",
+        "require": [
+          "班车乘车码"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "另一件事，公司借书到哪里取？",
+        "source": "policy-14",
+        "require": [
+          "栀子"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "还回去那天得填什么？",
+        "source": "policy-14",
+        "require": [
+          "图书归还签"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "还是开头那件事，跨区线一趟可以补多少？",
+        "source": "policy-06",
+        "require": [
+          "26|二十六"
+        ],
+        "forbid": [
+          "15元|十五元"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F07",
+    "topic": "工作餐补贴",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "工作餐补贴的数目是哪个组核的？",
+        "source": "policy-07",
+        "require": [
+          "樱桃"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "到时候做报账凭证的单子叫什么？",
+        "source": "policy-07",
+        "require": [
+          "就餐流水单"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "我还要办病假销假，需要哪个岗确认？",
+        "source": "policy-15",
+        "require": [
+          "琉璃"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "确认的时候要我交哪份证明？",
+        "source": "policy-15",
+        "require": [
+          "复岗证明"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "再问开头的事，我是夜班，按多少算？",
+        "source": "policy-07",
+        "require": [
+          "32|三十二"
+        ],
+        "forbid": [
+          "19元|十九元"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "F08",
+    "topic": "设备借用",
+    "group": "return",
+    "subtype": "switch-and-return",
+    "turns": [
+      {
+        "actor": "employee-a",
+        "question": "借用的投影机安排我到哪儿领？",
+        "source": "policy-08",
+        "require": [
+          "星云"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "归还的时候库房要在哪儿敲章？",
+        "source": "policy-08",
+        "require": [
+          "设备领用回条"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "还有，储物柜新配的钥匙到哪拿？",
+        "source": "policy-16",
+        "require": [
+          "槐花"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "要是领备用的，得拿什么卡过去？",
+        "source": "policy-16",
+        "require": [
+          "柜门编号卡"
+        ],
+        "forbid": []
+      },
+      {
+        "actor": "employee-a",
+        "question": "再回到第一件事，带去园外的话最长可以借几天？",
+        "source": "policy-08",
+        "require": [
+          "10天|十天"
+        ],
+        "forbid": [
+          "6天|六天"
+        ]
+      }
+    ]
+  }
+]
