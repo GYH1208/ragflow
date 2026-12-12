@@ -31,8 +31,10 @@ async def open_tools(headers=None):
     employee_url = os.getenv("HR_PI_WORKBUDDY_MCP_URL") if headers and "x-oneid-access-token" in headers else None
     url = employee_url or os.environ["HR_PI_MCP_URL"]
     headers = headers or {"Authorization": "Bearer " + os.environ["HR_PI_MCP_TOKEN"]}
+    # A slow search can pause between reads. The shared deadline still bounds all tool calls.
+    timeout = httpx.Timeout(5.0, read=7.0)
     async with (
-        httpx.AsyncClient(headers=headers, trust_env=False, follow_redirects=False) as client,
+        httpx.AsyncClient(headers=headers, trust_env=False, follow_redirects=False, timeout=timeout) as client,
         streamable_http_client(url, http_client=client) as (reader, writer, _),
         ClientSession(reader, writer) as session,
     ):

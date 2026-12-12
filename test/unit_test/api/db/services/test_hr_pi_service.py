@@ -7,9 +7,9 @@ from api.db.services import hr_pi_service as pi
 
 def test_decision_and_tools_share_a_configurable_budget(monkeypatch):
     monkeypatch.delenv("HR_PI_TIMEOUT_SECONDS", raising=False)
+    assert pi.seconds_budget() == 17
+    monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", "15")
     assert pi.seconds_budget() == 15
-    monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", "10")
-    assert pi.seconds_budget() == 10
 
 
 def test_gate_requires_enabled_and_both_ids(monkeypatch):
@@ -246,6 +246,8 @@ async def test_open_tools_selects_endpoint_for_authenticated_credential(monkeypa
 
     @asynccontextmanager
     async def observe(url, http_client):
+        assert http_client.timeout.read == 7
+        assert http_client.timeout.connect == 5
         observed.append((url, http_client.headers.get(next(iter(headers)))))
         raise RuntimeError("end test before network access")
         yield

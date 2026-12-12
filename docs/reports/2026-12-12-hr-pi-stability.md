@@ -80,3 +80,42 @@
 | 11.25 秒 | 1.1 秒 | 12.42 秒返回正确工牌 FAQ |
 | 13 秒 | 0.2 秒 | Pi 约 12 秒返回 504，随后按原问题精确匹配档案 FAQ，12.26 秒返回原文 |
 | 11.6 秒 | 4.2 秒 | 15.01 秒停止查询，提示重试 |
+
+## 第三轮试验 · 检索再多等 2 秒
+
+[本地试点默认配置](../guides/hr-pi-offline-pilot.md)保持决策上限 12 秒，决策及工具合计从 15 秒增加到 17 秒。另将 MCP 客户端等待下一段响应的读取超时从 5 秒调到 7 秒。每次读取仍受同一个总截止时间约束。
+
+[六次本地回放](../../test/evaluation/hr_pi/results/2026-12-12-retrieval-12-17.jsonl)保留了每次请求的路径、方法、状态和异常类别。模型与 MCP 服务均使用本地模拟响应。下表记录实际结束时间。
+
+| 模拟决策延迟 | 模拟检索延迟 | 结果 |
+| ---: | ---: | --- |
+| 0.2 秒 | 6 秒 | 调整前 5.31 秒读取超时，调整后 6.37 秒返回工牌 FAQ |
+| 11.6 秒 | 4.2 秒 | 调整后 15.89 秒返回工牌 FAQ，上轮同条件在 15.01 秒停止 |
+| 13 秒 | 4.2 秒 | 决策超时后按原问题精确匹配，16.25 秒返回档案 FAQ |
+| 11.6 秒 | 6.3 秒 | 17.01 秒达到总时限，停止检索 |
+| 0.2 秒 | 8 秒 | 7.32 秒因读取超时停止检索 |
+
+## 评测接口清单
+
+私聊回放直接在进程内调用 Python 的 `dialog_service.async_chat`。以下顺序经过本次超时回放验证。
+
+1. Python 调用本地 Pi 的 `POST /v1/turns`，提交当前问题、本人的历史和已确认来源。
+2. Pi 请求模型生成决策。超时模拟使用本地 `POST /v1/chat/completions`。真实模型评测使用百炼的 `POST /compatible-mode/v1/chat/completions`，模型为 DeepSeek V4.1 Flash 或 Qwen 3.8 Flash。
+3. 需要工具时，Python 调用本地 `POST /mcp`，依次发送 `initialize`、`notifications/initialized`、`tools/list` 和 `tools/call`。接口只有一个，业务工具名由 `tools/call` 的参数指定。澄清可以跳过这一步。
+4. 需要组织答案时，Python 基于检索结果再次调用模型。精确 FAQ 直接返回原文。本次 6 次超时回放都只调用了 `ragflow_retrieval`，均未调用答案生成模型。
+
+以下按各组 Pi 侧的 `trace.tools` 统计业务工具调用尝试，包括失败和补查。不同组有重复题，不合并计分。
+
+| 样本 | 轮数 | `ragflow_retrieval` | `search_documents` | `get_document_chunks` | `get_chunk_image` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [DeepSeek 原题及五轮剧本](../../test/evaluation/hr_pi/results/2026-12-12-deepseek41-default/) | 200 | 187 | 0 | 0 | 0 |
+| [Qwen 同题](../../test/evaluation/hr_pi/results/2026-12-12-followup-context/) | 200 | 190 | 0 | 0 | 0 |
+| [匿名业务题](../../test/evaluation/hr_pi/results/2026-12-12-private-field-faq.jsonl) | 90 | 89 | 0 | 0 | 0 |
+| [回归](../../test/evaluation/hr_pi/results/2026-12-12-final.jsonl)和[留出题](../../test/evaluation/hr_pi/results/2026-12-12-final-holdout.jsonl) | 30 | 15 | 5 | 3 | 0 |
+| [既有企微私聊协议实测](../../test/evaluation/hr_pi/results/2026-12-12-private-media-verified.jsonl) | 38 | 31 | 32 | 1 | 24 |
+
+DeepSeek 的 200 轮中有 186 轮调用检索和答案生成，11 轮直接澄清，2 轮决策超时，另 1 轮在 502 后尝试精确 FAQ。因此共有 187 次检索。目录工具 `list_knowledge_bases`、`list_documents`、`export_document_catalog` 在以上各组均没有业务调用。
+
+检索使用本地合成资料或匿名 FAQ 的 BM25 索引。原链路直接调用本地检索适配器。企微协议组通过[本地 WebSocket 网关](../../test/evaluation/hr_pi/media_gateway.py)收发 `aibot_subscribe`、`aibot_msg_callback`、`aibot_respond_msg`，另有媒体上传和发送命令。
+
+独立的 [Quart 路由测试](../../test/unit_test/api/apps/restful_apis/test_hr_pi_session_routes.py)在测试应用中调用了 `POST /chat/completions`、`POST /chatbots/{id}/completions`、`POST /openai/{id}/chat/completions`，并用 GET 查询会话列表与详情。以上测试未接入生产检索或真实企微机器人，也未向员工发送消息。

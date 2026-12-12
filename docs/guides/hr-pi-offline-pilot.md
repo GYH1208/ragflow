@@ -20,14 +20,14 @@ python -m test.evaluation.hr_pi.summarize /tmp/hr-pi-fixture.jsonl
 | --- | --- | --- |
 | 测试 Python API | `HR_PI_ENABLED`、`HR_PI_TENANT_ID`、`HR_PI_DIALOG_ID` | 开关必须为 `1` 且两个 ID 均与实际助手完全相同。新环境不填写这三个值时走原链路。 |
 | Python 与 Node | `HR_PI_SECRET` | 两个本地进程间共享的随机认证密钥，经服务环境注入。 |
-| Python | `HR_PI_URL`、`HR_PI_TIMEOUT_SECONDS` | 回环服务地址，默认 `http://127.0.0.1:17943`。意图判断和后续 MCP 调用默认共用 15 秒，配置值限制在 0.1 到 30 秒。 |
+| Python | `HR_PI_URL`、`HR_PI_TIMEOUT_SECONDS` | 回环服务地址，默认 `http://127.0.0.1:17943`。意图判断和后续 MCP 调用默认共用 17 秒，配置值限制在 0.1 到 30 秒。 |
 | Node | `HR_PI_DECISION_TIMEOUT_SECONDS` | 单次 Pi 判断意图默认最多等待 12 秒，接受 0.1 到 30 秒。这个上限同时用于模型请求，模型不自动重试。 |
 | Python | `HR_PI_MCP_URL`、`HR_PI_MCP_TOKEN` | 私有测试 MCP 端点和助手范围的检索凭据。使用 RAGFlow MCP 的 `--mode=host` 接受每个请求的凭据。带已有 API 凭据的入口沿用其作用域。WorkBuddy 和 API Key 共存时，用 `HR_PI_WORKBUDDY_MCP_URL` 指向独立的 WorkBuddy 认证 MCP 进程。 |
 | Node | `HR_PI_PORT`、`HR_PI_MODEL`、`HR_PI_MODEL_BASE_URL`、`HR_PI_MODEL_API_KEY` | 仅监听回环地址。使用与该助手一致的 OpenAI 兼容模型端点和模型 ID。Qwen 决策关闭思考输出。 |
 
-Python 在请求 Pi 前记下截止时间。比如意图判断用去 11 秒，检索和工具调用合计还剩约 4 秒。每一步完成后立即继续，后续工具不会重新获得 15 秒。最终答案生成单独计时。若 Pi 判断失败且还剩超过 0.1 秒，Python 只尝试按原问题精确匹配 FAQ。等待时间用尽、工具失败或无法精确匹配时，返回对应提示。
+Python 在请求 Pi 前记下截止时间。比如意图判断用去 12 秒，检索和工具调用合计还剩约 5 秒。每一步完成后立即继续，后续工具不会重新获得 17 秒。MCP 客户端每次等待下一段响应最多 7 秒，连接、写入、等待连接池各自仍限 5 秒。任何一步都受剩余总时间约束。最终答案生成单独计时。若 Pi 判断失败且还剩超过 0.1 秒，Python 只尝试按原问题精确匹配 FAQ。等待时间用尽、工具失败或无法精确匹配时，返回对应提示。
 
-评测脚本继承环境设置，显式配置优先于默认值。要复跑上一版，在启动评测前同时设置 `HR_PI_DECISION_TIMEOUT_SECONDS=8` 和 `HR_PI_TIMEOUT_SECONDS=10`。若 Python 的上限更短，它可能先取消请求。评测客户端的 30 秒总时限和模型的 768 个决策输出 token 上限独立生效。
+评测脚本继承环境设置，显式配置优先于默认值。若 Python 的上限更短，它可能先取消请求。评测客户端的 30 秒总时限和模型的 768 个决策输出 token 上限独立生效。各组实际调用过的接口和本地检索范围见[评测接口清单](../reports/2026-12-12-hr-pi-stability.md#评测接口清单)。
 
 Node 侧使用 Pi 的 `Agent` 核心包，每轮新建内存 Agent，仅返回结构化意图和 MCP 工具参数。Python 用官方 MCP 客户端执行工具，按真实 chunk、会话和来源组装回答。模型侧无文件、终端或渠道发送工具。已保存的消息、回复和引用由 RAGFlow 管理。
 

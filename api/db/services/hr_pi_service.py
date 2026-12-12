@@ -128,7 +128,7 @@ def combined_doc_ids(request_docs, message_docs):
 
 def seconds_budget():
     # The Pi decision and all subsequent MCP calls share a single deadline.
-    return max(0.1, min(30.0, float(os.getenv("HR_PI_TIMEOUT_SECONDS", "15"))))
+    return max(0.1, min(30.0, float(os.getenv("HR_PI_TIMEOUT_SECONDS", "17"))))
 
 
 async def decide(messages, question, history, datasets):
