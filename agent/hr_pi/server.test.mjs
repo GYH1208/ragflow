@@ -15,7 +15,7 @@ async function listen(t, server) {
   }));
 }
 
-async function fixture(t, replies) {
+async function fixture(t, replies, model = "qwen-test") {
   const calls = [];
   const provider = createServer(async (req, res) => {
     let raw = "";
@@ -27,7 +27,7 @@ async function fixture(t, replies) {
     const delta = reply?.tool_calls ? reply : { content: JSON.stringify(reply) };
     const chunk = (part, finish) => ({
       id: "completion", object: "chat.completion.chunk", created: 1,
-      model: "qwen-test", choices: [{ index: 0, delta: part, finish_reason: finish }],
+      model, choices: [{ index: 0, delta: part, finish_reason: finish }],
     });
     res.write("data: " + JSON.stringify(chunk({ role: "assistant", ...delta }, null)) + "\n\n");
     res.write("data: " + JSON.stringify(chunk({}, reply?.tool_calls ? "tool_calls" : "stop")) + "\n\n");
@@ -36,7 +36,7 @@ async function fixture(t, replies) {
   await listen(t, provider);
   const service = createTurnServer({
     HR_PI_SECRET: "inbound-test-token",
-    HR_PI_MODEL: "qwen-test",
+    HR_PI_MODEL: model,
     HR_PI_MODEL_BASE_URL: "http://127.0.0.1:" + portOf(provider) + "/v1",
     HR_PI_MODEL_API_KEY: "provider-test-key",
   });
@@ -166,4 +166,18 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   signal.abort();
   await assert.rejects(posted, { name: "AbortError" });
   await close;
+});
+
+test("uses DeepSeek's non-thinking request for the V4.1 Flash router only", async (t) => {
+  const plan = { action: "retrieval", question: base.question };
+  for (const model of ["deepseek-v4.1-flash", "other-model"]) {
+    const { calls, post } = await fixture(t, [plan], model);
+    const response = await post(base);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].body.model, model);
+    assert.equal(calls[0].body.enable_thinking, undefined);
+    assert.deepEqual(calls[0].body.thinking, model === "deepseek-v4.1-flash" ? { type: "disabled" } : undefined);
+  }
 });
