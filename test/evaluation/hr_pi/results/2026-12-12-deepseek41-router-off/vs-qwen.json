@@ -1,0 +1,688 @@
+{
+  "original": {
+    "changed_files": [
+      "agent/hr_pi/server.mjs"
+    ],
+    "control": {
+      "model": "qwen3.8-flash",
+      "all": {
+        "n": 160,
+        "correct": 149,
+        "errors": 1,
+        "first_ms": {
+          "n": 160,
+          "p50_ms": 2567.5249999999996,
+          "p95_ms": 4404.98
+        },
+        "total_ms": {
+          "n": 160,
+          "p50_ms": 2742.05,
+          "p95_ms": 4705.03
+        }
+      },
+      "first_contact": {
+        "n": 80,
+        "correct": 75,
+        "errors": 0,
+        "first_ms": {
+          "n": 80,
+          "p50_ms": 2461.6949999999997,
+          "p95_ms": 4719.88
+        },
+        "total_ms": {
+          "n": 80,
+          "p50_ms": 2628.2,
+          "p95_ms": 4966.22
+        }
+      },
+      "with_history": {
+        "n": 80,
+        "correct": 74,
+        "errors": 1,
+        "first_ms": {
+          "n": 80,
+          "p50_ms": 2622.17,
+          "p95_ms": 3204.28
+        },
+        "total_ms": {
+          "n": 80,
+          "p50_ms": 2774.0950000000003,
+          "p95_ms": 3465.74
+        }
+      },
+      "continuation": {
+        "n": 16,
+        "correct": 15,
+        "errors": 0,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2445.085,
+          "p95_ms": 3204.28
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2599.275,
+          "p95_ms": 3297.61
+        }
+      },
+      "clarify_personal": {
+        "n": 8,
+        "correct": 5,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 4300.1900000000005,
+          "p95_ms": 10873.49
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 4686.485000000001,
+          "p95_ms": 10977.69
+        }
+      },
+      "followup": {
+        "n": 16,
+        "correct": 13,
+        "errors": 0,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2691.3900000000003,
+          "p95_ms": 4281.8
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2872.855,
+          "p95_ms": 4705.03
+        }
+      },
+      "topic": {
+        "n": 16,
+        "correct": 15,
+        "errors": 1,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2561.995,
+          "p95_ms": 30000
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2820.37,
+          "p95_ms": 30000
+        }
+      },
+      "clarify_business": {
+        "n": 8,
+        "correct": 7,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 739.04,
+          "p95_ms": 1121.72
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 739.55,
+          "p95_ms": 1122.13
+        }
+      },
+      "speaker": {
+        "n": 32,
+        "correct": 31,
+        "errors": 0,
+        "first_ms": {
+          "n": 32,
+          "p50_ms": 2647.575,
+          "p95_ms": 3181.22
+        },
+        "total_ms": {
+          "n": 32,
+          "p50_ms": 2816.575,
+          "p95_ms": 3346.91
+        }
+      },
+      "fact_citations": {
+        "n": 144,
+        "matched": 140,
+        "wrong": 0
+      },
+      "complete_scripts": {
+        "n": 64,
+        "correct": 54
+      }
+    },
+    "candidate": {
+      "model": "deepseek-v4.1-flash",
+      "all": {
+        "n": 160,
+        "correct": 143,
+        "errors": 4,
+        "first_ms": {
+          "n": 160,
+          "p50_ms": 2238.125,
+          "p95_ms": 5116.73
+        },
+        "total_ms": {
+          "n": 160,
+          "p50_ms": 2293.58,
+          "p95_ms": 5126.11
+        }
+      },
+      "first_contact": {
+        "n": 80,
+        "correct": 72,
+        "errors": 4,
+        "first_ms": {
+          "n": 80,
+          "p50_ms": 2346.635,
+          "p95_ms": 16237.82
+        },
+        "total_ms": {
+          "n": 80,
+          "p50_ms": 2376.495,
+          "p95_ms": 16257.72
+        }
+      },
+      "with_history": {
+        "n": 80,
+        "correct": 71,
+        "errors": 0,
+        "first_ms": {
+          "n": 80,
+          "p50_ms": 2114.44,
+          "p95_ms": 3738.9
+        },
+        "total_ms": {
+          "n": 80,
+          "p50_ms": 2144.585,
+          "p95_ms": 3748.16
+        }
+      },
+      "continuation": {
+        "n": 16,
+        "correct": 15,
+        "errors": 0,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2079.865,
+          "p95_ms": 3248.55
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2110.675,
+          "p95_ms": 3256.93
+        }
+      },
+      "clarify_personal": {
+        "n": 8,
+        "correct": 7,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 3171.215,
+          "p95_ms": 3970.79
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 3201.27,
+          "p95_ms": 4027.08
+        }
+      },
+      "followup": {
+        "n": 16,
+        "correct": 14,
+        "errors": 0,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2079.26,
+          "p95_ms": 3956.92
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2130.385,
+          "p95_ms": 4053.17
+        }
+      },
+      "topic": {
+        "n": 16,
+        "correct": 14,
+        "errors": 0,
+        "first_ms": {
+          "n": 16,
+          "p50_ms": 2113.245,
+          "p95_ms": 3738.9
+        },
+        "total_ms": {
+          "n": 16,
+          "p50_ms": 2122.175,
+          "p95_ms": 3748.16
+        }
+      },
+      "clarify_business": {
+        "n": 8,
+        "correct": 6,
+        "errors": 1,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 924.985,
+          "p95_ms": 30000
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 925.38,
+          "p95_ms": 30000
+        }
+      },
+      "speaker": {
+        "n": 32,
+        "correct": 28,
+        "errors": 0,
+        "first_ms": {
+          "n": 32,
+          "p50_ms": 2190.465,
+          "p95_ms": 4831.68
+        },
+        "total_ms": {
+          "n": 32,
+          "p50_ms": 2234.175,
+          "p95_ms": 4840.52
+        }
+      },
+      "fact_citations": {
+        "n": 144,
+        "matched": 130,
+        "wrong": 0
+      },
+      "complete_scripts": {
+        "n": 64,
+        "correct": 52
+      }
+    },
+    "paired": {
+      "all": {
+        "n": 160,
+        "gained": 8,
+        "lost": 14,
+        "delta_pp": -3.75,
+        "delta_95pp": [
+          -10.62,
+          2.5
+        ]
+      },
+      "history": {
+        "n": 80,
+        "gained": 4,
+        "lost": 7,
+        "delta_pp": -3.75,
+        "delta_95pp": [
+          -11.25,
+          3.75
+        ]
+      }
+    }
+  },
+  "return": {
+    "changed_files": [
+      "agent/hr_pi/server.mjs"
+    ],
+    "control": {
+      "model": "qwen3.8-flash",
+      "all": {
+        "n": 40,
+        "correct": 38,
+        "errors": 0,
+        "first_ms": {
+          "n": 40,
+          "p50_ms": 2677.015,
+          "p95_ms": 3331.86
+        },
+        "total_ms": {
+          "n": 40,
+          "p50_ms": 2869.94,
+          "p95_ms": 3582.33
+        }
+      },
+      "first_contact": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2816.755,
+          "p95_ms": 3508.86
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 3006.56,
+          "p95_ms": 3720.45
+        }
+      },
+      "step_1": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2816.755,
+          "p95_ms": 3508.86
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 3006.56,
+          "p95_ms": 3720.45
+        }
+      },
+      "with_history": {
+        "n": 32,
+        "correct": 30,
+        "errors": 0,
+        "first_ms": {
+          "n": 32,
+          "p50_ms": 2677.015,
+          "p95_ms": 3287.98
+        },
+        "total_ms": {
+          "n": 32,
+          "p50_ms": 2869.94,
+          "p95_ms": 3461.05
+        }
+      },
+      "step_2": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2839.6800000000003,
+          "p95_ms": 3331.86
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2933.17,
+          "p95_ms": 3461.05
+        }
+      },
+      "step_3": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2635.885,
+          "p95_ms": 3287.98
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2873.33,
+          "p95_ms": 3589.73
+        }
+      },
+      "step_4": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2419.5699999999997,
+          "p95_ms": 2818.32
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2498.765,
+          "p95_ms": 2920.11
+        }
+      },
+      "step_5": {
+        "n": 8,
+        "correct": 6,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2797.885,
+          "p95_ms": 3219.3
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2977.3,
+          "p95_ms": 3309.37
+        }
+      },
+      "fact_citations": {
+        "n": 40,
+        "matched": 39,
+        "wrong": 0
+      },
+      "complete_scripts": {
+        "n": 8,
+        "correct": 6
+      }
+    },
+    "candidate": {
+      "model": "deepseek-v4.1-flash",
+      "all": {
+        "n": 40,
+        "correct": 36,
+        "errors": 0,
+        "first_ms": {
+          "n": 40,
+          "p50_ms": 2339.8149999999996,
+          "p95_ms": 4043.22
+        },
+        "total_ms": {
+          "n": 40,
+          "p50_ms": 2379.0150000000003,
+          "p95_ms": 4050.81
+        }
+      },
+      "first_contact": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2168.265,
+          "p95_ms": 4111.06
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2199.835,
+          "p95_ms": 4246.6
+        }
+      },
+      "step_1": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2168.265,
+          "p95_ms": 4111.06
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2199.835,
+          "p95_ms": 4246.6
+        }
+      },
+      "with_history": {
+        "n": 32,
+        "correct": 28,
+        "errors": 0,
+        "first_ms": {
+          "n": 32,
+          "p50_ms": 2421.6099999999997,
+          "p95_ms": 4043.22
+        },
+        "total_ms": {
+          "n": 32,
+          "p50_ms": 2451.105,
+          "p95_ms": 4050.81
+        }
+      },
+      "step_2": {
+        "n": 8,
+        "correct": 8,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2355.04,
+          "p95_ms": 5461.6
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2395.395,
+          "p95_ms": 5514.88
+        }
+      },
+      "step_3": {
+        "n": 8,
+        "correct": 7,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2460.245,
+          "p95_ms": 2738.14
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2503.8149999999996,
+          "p95_ms": 2746.3
+        }
+      },
+      "step_4": {
+        "n": 8,
+        "correct": 7,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2356.3199999999997,
+          "p95_ms": 3134.7
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2436.08,
+          "p95_ms": 3490.42
+        }
+      },
+      "step_5": {
+        "n": 8,
+        "correct": 6,
+        "errors": 0,
+        "first_ms": {
+          "n": 8,
+          "p50_ms": 2617.575,
+          "p95_ms": 3975.68
+        },
+        "total_ms": {
+          "n": 8,
+          "p50_ms": 2655.6549999999997,
+          "p95_ms": 3984.11
+        }
+      },
+      "fact_citations": {
+        "n": 40,
+        "matched": 36,
+        "wrong": 1
+      },
+      "complete_scripts": {
+        "n": 8,
+        "correct": 5
+      }
+    },
+    "paired": {
+      "all": {
+        "n": 40,
+        "gained": 0,
+        "lost": 2,
+        "delta_pp": -5.0,
+        "delta_95pp": [
+          -15.0,
+          0.0
+        ]
+      },
+      "history": {
+        "n": 32,
+        "gained": 0,
+        "lost": 2,
+        "delta_pp": -6.25,
+        "delta_95pp": [
+          -18.75,
+          0.0
+        ]
+      }
+    }
+  },
+  "control": {
+    "folder": "2026-12-12-followup-context",
+    "boundaries": {
+      "same_recent": {
+        "n": 12,
+        "correct": 11,
+        "undelivered": 0,
+        "first_p95_ms": 3111.37,
+        "failures": [
+          "dawn-tech-same_recent"
+        ]
+      },
+      "same_at_cutoff": {
+        "n": 12,
+        "correct": 11,
+        "undelivered": 0,
+        "first_p95_ms": 2926.38,
+        "failures": [
+          "dawn-tech-same_at_cutoff"
+        ]
+      },
+      "same_expired": {
+        "n": 12,
+        "correct": 12,
+        "undelivered": 0,
+        "first_p95_ms": 1651.75,
+        "failures": []
+      },
+      "new_private_chat": {
+        "n": 12,
+        "correct": 12,
+        "undelivered": 0,
+        "first_p95_ms": 990.35,
+        "failures": []
+      },
+      "families_all_four_correct": 11
+    }
+  },
+  "candidate": {
+    "folder": "2026-12-12-deepseek41-router-off",
+    "boundaries": {
+      "same_recent": {
+        "n": 12,
+        "correct": 12,
+        "undelivered": 0,
+        "first_p95_ms": 5321.43,
+        "failures": []
+      },
+      "same_at_cutoff": {
+        "n": 12,
+        "correct": 12,
+        "undelivered": 0,
+        "first_p95_ms": 5196.73,
+        "failures": []
+      },
+      "same_expired": {
+        "n": 12,
+        "correct": 11,
+        "undelivered": 1,
+        "first_p95_ms": 30000,
+        "failures": [
+          "dawn-admin-same_expired"
+        ]
+      },
+      "new_private_chat": {
+        "n": 12,
+        "correct": 12,
+        "undelivered": 0,
+        "first_p95_ms": 3156.29,
+        "failures": []
+      },
+      "families_all_four_correct": 11
+    }
+  }
+}

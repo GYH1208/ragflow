@@ -22,16 +22,14 @@ function settings(env) {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error("Invalid HR_PI_MODEL_BASE_URL");
   }
-  const thinkingFormat = /^qwen/i.test(env.HR_PI_MODEL) ? "qwen"
-    : env.HR_PI_MODEL === "deepseek-v4.1-flash" ? "deepseek" : undefined;
   return {
     auth: digest("Bearer " + env.HR_PI_SECRET),
     apiKey: env.HR_PI_MODEL_API_KEY,
     model: {
       id: env.HR_PI_MODEL, name: env.HR_PI_MODEL, provider: "hr-pi", api: "openai-completions",
-      baseUrl: url.href.replace(/\/$/, ""), input: ["text"], reasoning: Boolean(thinkingFormat), contextWindow: 32768, maxTokens: 768,
+      baseUrl: url.href.replace(/\/$/, ""), input: ["text"], reasoning: /^qwen/i.test(env.HR_PI_MODEL), contextWindow: 32768, maxTokens: 768,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      compat: { thinkingFormat, supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
+      compat: { thinkingFormat: /^qwen/i.test(env.HR_PI_MODEL) ? "qwen" : undefined, supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
     },
   };
 }

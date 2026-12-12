@@ -168,16 +168,15 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   await close;
 });
 
-test("uses DeepSeek's non-thinking request for the V4.1 Flash router only", async (t) => {
+test("preserves the provider default for DeepSeek V4.1 Flash routing", async (t) => {
+  const model = "deepseek-v4.1-flash";
   const plan = { action: "retrieval", question: base.question };
-  for (const model of ["deepseek-v4.1-flash", "other-model"]) {
-    const { calls, post } = await fixture(t, [plan], model);
-    const response = await post(base);
-    assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].body.model, model);
-    assert.equal(calls[0].body.enable_thinking, undefined);
-    assert.deepEqual(calls[0].body.thinking, model === "deepseek-v4.1-flash" ? { type: "disabled" } : undefined);
-  }
+  const { calls, post } = await fixture(t, [plan], model);
+  const response = await post(base);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.model, model);
+  assert.equal(calls[0].body.enable_thinking, undefined);
+  assert.equal(calls[0].body.thinking, undefined);
 });

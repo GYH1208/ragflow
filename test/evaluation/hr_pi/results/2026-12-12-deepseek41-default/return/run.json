@@ -1,0 +1,30 @@
+{
+  "suite": "return",
+  "pi_only": true,
+  "case_sha256": "2128bf534f7dcf75985c2164ad25b7c71a67adb460a07974e4770e7c64b0a715",
+  "corpus_file_sha256": "153a34b8fb1ece72091e71c277c4600f1e2a928644b6141672bf3f0b78a49cc4",
+  "source_sha256_at_launch": {
+    "api/channels/bootstrap.py": "efbdddb77b00429235c64e236bd080f3c44ebae75e055624487147175d0b6b54",
+    "api/db/services/hr_pi_service.py": "44dc2eed487056248b9b5db6a1543011aebd7a2fadda8506bdb86d895c1ee575",
+    "api/db/services/hr_pi_tools.py": "4cf88aeb91efe1e9e8c146cb9ce8a9cdd164310e68d59dc4e38de01040ca9fa3",
+    "api/db/services/dialog_service.py": "761834bc9aab89c6a62307901bb5501b5f94a5b69abc35e3a524725bdfe08c66",
+    "agent/hr_pi/server.mjs": "5a22943cde78eb07b6eb7b1841885839262f81b0b59c155d88816d206a4ff8e6",
+    "agent/hr_pi/protocol.mjs": "68f18976c8d91c965a352f502320f17f8d0ee738a604c85f8e387738bf4a9e71",
+    "rag/prompts/hr_pi_personal_qa.md": "96f29743958e7f82c12a43f4893b9fde38c671138269f6b9d0ffc9eb6950ba97",
+    "test/evaluation/hr_pi/dialogues.py": "d5e30ee231e854304cd17cbf24489001e9a283f23d12e4c94530f5993bd529b4",
+    "test/evaluation/hr_pi/replay.py": "f7c9ef560c67d9abd487064f2bb98ddafe2efa8bdb83c2d257b328f3250f0565",
+    "test/evaluation/hr_pi/fixtures.py": "ea03871b18e4e65f72c11614995cc8a92a65d57f176ff7921284e73e9dbdc8ac",
+    "test/evaluation/hr_pi/snapshot.py": "570bc9e8df162bc2fe2bd6e02765bfb94955bc16b2878a827e555b1b84f93cd6"
+  },
+  "workers": 1,
+  "model": "deepseek-v4.1-flash",
+  "model_host": "dashscope.aliyuncs.com",
+  "model_path": "/compatible-mode/v1",
+  "pi_endpoint": "http://127.0.0.1:59723",
+  "mcp_endpoint": "http://127.0.0.1:60841/mcp",
+  "started": 1797056710.7612681,
+  "finished": 1797056870.5171316,
+  "exit_codes": [
+    0
+  ]
+}
