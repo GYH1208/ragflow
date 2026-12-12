@@ -53,7 +53,6 @@ async def run(args):
         HR_PI_MCP_URL=mcp_url,
         HR_PI_MCP_TOKEN="synthetic-mcp",
         HR_PI_EVAL_PORT=str(mcp_port),
-        HR_PI_TIMEOUT_SECONDS="6",
     )
     model = Model(os.environ["HR_PI_MODEL_BASE_URL"], os.environ["HR_PI_MODEL_API_KEY"], os.environ["HR_PI_MODEL"])
     with ExitStack() as stack, args.output.open("x") as output:

@@ -95,7 +95,6 @@ def main():
         "HR_PI_URL": f"http://127.0.0.1:{node_port}",
         "HR_PI_MCP_URL": fixture_url + "/mcp",
         "HR_PI_MCP_TOKEN": "synthetic-mcp",
-        "HR_PI_TIMEOUT_SECONDS": "6",
         "HR_PI_EVAL_PORT": str(fixture_port),
         "NODE_USE_ENV_PROXY": "1",
         "HF_HUB_OFFLINE": "1",

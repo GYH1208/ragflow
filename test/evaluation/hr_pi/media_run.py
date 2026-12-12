@@ -261,7 +261,6 @@ def main():
                     "HR_PI_URL": f"http://127.0.0.1:{sidecar}",
                     "HR_PI_MCP_URL": f"http://127.0.0.1:{fixture}/mcp",
                     "HR_PI_MCP_TOKEN": "synthetic",
-                    "HR_PI_TIMEOUT_SECONDS": "6",
                     "HR_PI_EVAL_PORT": str(fixture),
                     "NODE_USE_ENV_PROXY": "1",
                     "HF_HUB_OFFLINE": "1",

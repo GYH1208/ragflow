@@ -5,7 +5,6 @@ import { stream } from "@earendil-works/pi-ai/api/openai-completions";
 import { modelInput, parseDecision, systemPrompt, validTurn } from "./protocol.mjs";
 
 const bodyLimit = 65536;
-const timeoutMs = 6000;
 const digest = (value) => createHash("sha256").update(value).digest();
 
 function reply(res, status, body) {
@@ -22,7 +21,11 @@ function settings(env) {
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
     throw new Error("Invalid HR_PI_MODEL_BASE_URL");
   }
+  // Python's shared deadline also covers the MCP calls after this decision.
+  const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? 8);
+  if (!Number.isFinite(seconds) || seconds < 0.1 || seconds > 30) throw new Error("Invalid HR_PI_DECISION_TIMEOUT_SECONDS");
   return {
+    timeoutMs: Math.round(seconds * 1000),
     auth: digest("Bearer " + env.HR_PI_SECRET),
     apiKey: env.HR_PI_MODEL_API_KEY,
     model: {
@@ -62,7 +65,7 @@ async function decide(turn, config, signal) {
     initialState: { model: config.model, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
     streamFn: (model, context, options) => stream(model, context, {
       ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
-      cacheRetention: "none", disableContinuation: true, timeoutMs, maxRetries: 0,
+      cacheRetention: "none", disableContinuation: true, timeoutMs: config.timeoutMs, maxRetries: 0,
       onResponse: ({ status }) => {
         metrics.headers_ms = elapsed();
         if (Number.isInteger(status)) metrics.provider_status = status;
@@ -111,6 +114,7 @@ async function decide(turn, config, signal) {
 
 export function createTurnServer(env) {
   const config = settings(env);
+  const { timeoutMs } = config;
   let active = 0;
   return createServer({ requestTimeout: timeoutMs, headersTimeout: timeoutMs }, async (req, res) => {
     if (req.method !== "POST" || req.url !== "/v1/turns") return reply(res, 404, { error: "not_found" });

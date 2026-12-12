@@ -78,7 +78,6 @@ def launch(args):
         HR_PI_MCP_URL=f"http://127.0.0.1:{fixture_port}/mcp",
         HR_PI_MCP_TOKEN="synthetic-field",
         HR_PI_EVAL_PORT=str(fixture_port),
-        HR_PI_TIMEOUT_SECONDS="6",
         NODE_USE_ENV_PROXY="1",
         HF_HUB_OFFLINE="1",
         POLARS_SKIP_CPU_CHECK="1",

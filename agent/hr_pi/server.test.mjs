@@ -15,7 +15,7 @@ async function listen(t, server) {
   }));
 }
 
-async function fixture(t, replies, model = "qwen-test") {
+async function fixture(t, replies, model = "qwen-test", decisionSeconds) {
   const calls = [];
   const failures = [];
   t.mock.method(console, "warn", (line) => failures.push(JSON.parse(line)));
@@ -42,13 +42,14 @@ async function fixture(t, replies, model = "qwen-test") {
     HR_PI_MODEL: model,
     HR_PI_MODEL_BASE_URL: "http://127.0.0.1:" + portOf(provider) + "/v1",
     HR_PI_MODEL_API_KEY: "provider-test-key",
+    HR_PI_DECISION_TIMEOUT_SECONDS: decisionSeconds,
   });
   await listen(t, service);
   const post = (body, token = "inbound-test-token") => fetch(
     "http://127.0.0.1:" + portOf(service) + "/v1/turns",
     { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(body) },
   );
-  return { calls, post, failures };
+  return { calls, post, failures, service };
 }
 
 const base = { turn_id: "opaque-1", question: "出差住宿标准是什么？", history: [], sources: [], tools: ["ragflow_retrieval"] };
@@ -92,14 +93,36 @@ test("distinguishes truncated thinking, rejected decisions and upstream failure 
 });
 
 test("records a stalled thinking stream at the real decision deadline", async (t) => {
-  const { post, failures } = await fixture(t, [startThinking], "deepseek-v4.1-flash");
+  const { post, failures, service } = await fixture(t, [startThinking], "deepseek-v4.1-flash", "0.5");
+  assert.equal(service.requestTimeout, 500);
   const response = await post(base);
   assert.equal(response.status, 504);
   assert.deepEqual(await response.json(), { error: "timeout" });
   assert.equal(failures.length, 1);
   assert.equal(failures[0].reason, "timeout");
+  assert.ok(failures[0].elapsed_ms >= 450 && failures[0].elapsed_ms < 3000);
   assert.ok(failures[0].first_thinking_ms >= 0);
   assert.equal(failures[0].first_text_ms, undefined);
+});
+
+test("default decision window accepts a valid answer just beyond six seconds", async (t) => {
+  const plan = { action: "retrieval", question: base.question };
+  const { post, failures, service } = await fixture(t, [(res) => {
+    startThinking(res);
+    setTimeout(() => {
+      const chunk = { choices: [{ index: 0, delta: { content: JSON.stringify(plan) }, finish_reason: "stop" }] };
+      res.end("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n");
+    }, 6250);
+  }], "deepseek-v4.1-flash");
+  assert.equal(service.requestTimeout, 8000);
+  const response = await post(base);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
+  assert.deepEqual(failures, []);
+});
+
+test("rejects an invalid decision timeout at startup", async (t) => {
+  await assert.rejects(fixture(t, [], "qwen-test", "invalid"), /HR_PI_DECISION_TIMEOUT_SECONDS/);
 });
 
 test("routes a turn through the configured provider and never sends local tools or credentials as model data", async (t) => {
