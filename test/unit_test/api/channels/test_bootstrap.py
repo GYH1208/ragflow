@@ -1392,3 +1392,40 @@ async def test_wecom_pilot_projects_sender_history_and_delivers_only_requested_i
     assert [(out.chat_id, [i.image_id for i in out.images]) for out in channel.messages] == (
         [("group", ["kb-target"])] if pdf_allowed and bucket == "kb" else []
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retry", ["saved", "stale", "unavailable"])
+async def test_private_wecom_reference_save_failure_keeps_the_generated_answer(monkeypatch, retry):
+    channel = RecordingStreamingChannel()
+    dialog = SimpleNamespace(id="d", tenant_id="t", kb_ids=["kb"], prompt_config={})
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "d")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "t")
+
+    async def chat(*args, **kwargs):
+        yield {"answer": "已生成的答案", "final": False}
+        yield {"answer": "已生成的答案[ID:0]", "final": True, "reference": {"chunks": [{"id": "source"}]}}
+
+    install_handler_service_stubs(monkeypatch, conversation=FakeConversation(), dialog=dialog, async_chat=chat, persisted=[])
+    service = sys.modules["api.db.services.conversation_service"].ConversationService
+    service.CHANNEL_CLAIM_SECONDS = 300
+    service.claim_channel_turn = staticmethod(lambda key, msg, attempt: ("run", [msg], []))
+    service.release_channel_turn = staticmethod(lambda *args: None)
+    commits = []
+
+    def finish(key, sender, mid, attempt, answer, reference):
+        commits.append((mid, attempt, answer["content"], reference))
+        if reference or retry == "unavailable":
+            raise RuntimeError("packet too large")
+        return retry == "saved"
+
+    service.finish_channel_turn = staticmethod(finish)
+    await bootstrap._make_chat_handler(channel)(IncomingMessage("wecom", "account-1", "self", "p2p", "reply", "self", "提问"))
+    assert len(commits) == 2
+    assert commits[0][:3] == commits[1][:3]
+    assert commits[0][2] == "已生成的答案[ID:0]"
+    assert commits[0][3] and not commits[1][3]
+    assert not channel.messages
+    finals = [m.text for m, _, done in channel.stream_updates if done]
+    assert finals == ([] if retry == "stale" else ["已生成的答案"])

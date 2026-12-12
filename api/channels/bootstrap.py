@@ -293,7 +293,7 @@ def _make_chat_handler(ch):
         question = stamp_user_message({"role": "user", "content": msg.text, "id": message_id})
         pi_history = None
         if isolated:
-            question.update(sender_id=msg.sender_id, business_id=msg.business_id or "arrival:" + attempt)
+            question.update(sender_id=msg.sender_id, chat_type=msg.chat_type, business_id=msg.business_id or "arrival:" + attempt)
             lock = admission_locks.setdefault((conv.id, msg.sender_id), asyncio.Lock())
             while True:
                 async with lock:
@@ -337,20 +337,30 @@ def _make_chat_handler(ch):
 
     async def answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history):
         terminal_committed = False
+        final_write_failed = False
 
         async def commit_final(text, reference):
-            nonlocal terminal_committed
+            nonlocal terminal_committed, final_write_failed
             if not isolated:
                 return True
             if terminal_committed:
                 return False
             result = {"content": text, "created_at": time.time()}
-            terminal_committed = await asyncio.to_thread(
-                ConversationService.finish_channel_turn, conv.id, msg.sender_id, message_id, attempt, result, reference,
-            )
+            args = (conv.id, msg.sender_id, message_id, attempt, result)
+            try:
+                terminal_committed = await asyncio.to_thread(ConversationService.finish_channel_turn, *args, reference)
+            except Exception:
+                # Retry the same answer under the same claim. A rejected claim must never publish.
+                final_write_failed = True
+                if not reference:
+                    raise
+                LOGGER.warning("[%s:%s] retrying answer without references", ch.channel_id, ch.account_id, exc_info=True)
+                terminal_committed = await asyncio.to_thread(ConversationService.finish_channel_turn, *args, {})
+                final_write_failed = False
             return terminal_committed
 
         requested_image = None
+        visible_answer = ""
         answer_text = ""
         answer_files = []
         raw_answer = ""
@@ -402,7 +412,6 @@ def _make_chat_handler(ch):
                     use_streaming = False
 
             if use_streaming:
-                visible_answer = ""
                 thinking = False
                 async for ans in async_chat(dia, history, True, **chat_kwargs):
                     structure_answer(conv, ans, message_id, conv.id)
@@ -505,9 +514,17 @@ def _make_chat_handler(ch):
             LOGGER.exception("[%s:%s] completion failed", ch.channel_id, ch.account_id)
             if terminal_committed:
                 return
-            answer_text = "本次问答未完成，请重新提问。" if isolated else f"**ERROR**: {ex}"
-            if not await commit_final(answer_text, {}):
-                return
+            if final_write_failed:
+                # Both writes failed. Only close an existing stream with text already shown.
+                if not stream_started or not visible_answer:
+                    return
+                answer_text = _prepare_cited_output(visible_answer, None)[0] if ch.hides_reference_markers else visible_answer
+                if not answer_text:
+                    return
+            else:
+                answer_text = "本次问答未完成，请重新提问。" if isolated else f"**ERROR**: {ex}"
+                if not await commit_final(answer_text, {}):
+                    return
             if stream_started:
                 try:
                     text_send_result = await ch.send_stream(

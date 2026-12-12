@@ -1,11 +1,85 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
 
+import peewee
+import pytest
+
 import api.db.services.conversation_service as conversation_module
+from api.db.db_models import Conversation
 from api.db.services.conversation_service import (
     ConversationService,
     structure_answer,
 )
+from api.utils.json_encode import json_dumps
+
+
+@pytest.fixture
+def channel_db(monkeypatch):
+    db = peewee.SqliteDatabase(":memory:")
+    monkeypatch.setattr(conversation_module, "DB", db)
+    monkeypatch.setattr(peewee.ModelSelect, "for_update", lambda self: self)
+    with db.bind_ctx([Conversation]), db.connection_context():
+        db.create_tables([Conversation])
+        yield db
+
+
+def _long_private_history():
+    messages, refs = [], [{"legacy": True}]
+    for i in range(157):
+        mid = str(i)
+        messages.append({"role": "user", "sender_id": "s", "business_id": f"event-{mid}", "id": mid, "content": "问题", "turn_status": "finished"})
+        messages.append({"role": "assistant", "sender_id": "s", "id": mid, "content": "答复[ID:0]"})
+        refs.append({"message_id": mid, "chunks": [{"id": mid, "content": "资料" * 2300}]})
+    assert len(json_dumps(refs)) > 4 * 1024 * 1024
+    Conversation.create(id="active", dialog_id="hr", user_id="owner", name="channel:bot:s", message=messages, reference=refs)
+    return messages, refs
+
+
+def _private_claim(business_id="new"):
+    return ConversationService.claim_channel_turn.__wrapped__(
+        ConversationService, "active",
+        {"role": "user", "id": "current", "sender_id": "s", "chat_type": "p2p", "business_id": business_id, "content": "追问"},
+        "current",
+    )
+
+
+def test_private_turn_pages_keep_history_and_deduplicate_archived_messages(channel_db):
+    original_messages, original_refs = _long_private_history()
+    status, messages, refs = _private_claim()
+    assert status == "run"
+    assert len(json_dumps([messages, refs])) < 1024 * 1024
+    assert messages[-9:-1] == original_messages[-8:]
+    assert refs[-4:] == original_refs[-4:]
+    pages = list(Conversation.select().where(Conversation.id != "active").order_by(peewee.SQL("rowid")))
+    assert pages and all(p.dialog_id == "hr" and p.user_id == "owner" for p in pages)
+    assert all(len(json_dumps([p.message, p.reference])) < 1536 * 1024 for p in pages)
+    assert [m for p in pages for m in p.message] + messages[:-1] == original_messages
+    assert [r for p in pages for r in p.reference] + refs == original_refs
+    assert ConversationService.finish_channel_turn.__wrapped__(
+        ConversationService, "active", "s", "current", "current", {"content": "答案"}, {"chunks": [{"id": "new"}]},
+    )
+    ConversationService.release_channel_turn.__wrapped__(ConversationService, "active", "current", "current")
+    assert _private_claim("event-0")[0] == "skip"
+    active = Conversation.get_by_id("active")
+    assert active.message[-1]["content"] == "答案"
+    assert active.reference[-1]["message_id"] == "current"
+
+
+def test_private_history_rollover_is_atomic(channel_db, monkeypatch):
+    before = _long_private_history()
+    save = Conversation.save
+
+    def fail_active(self, *args, **kwargs):
+        if self.id == "active":
+            raise RuntimeError("active write failed")
+        return save(self, *args, **kwargs)
+
+    monkeypatch.setattr(Conversation, "save", fail_active)
+    with pytest.raises(RuntimeError, match="active write failed"):
+        _private_claim()
+    assert Conversation.select().count() == 1
+    active = Conversation.get_by_id("active")
+    assert (active.message, active.reference) == before
 
 
 def test_structure_answer_records_message_id_on_reference():

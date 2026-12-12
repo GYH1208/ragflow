@@ -20,15 +20,19 @@ import logging
 import time
 from contextlib import asynccontextmanager
 from copy import deepcopy
+from itertools import pairwise
 from uuid import uuid4
 from weakref import WeakValueDictionary
 
+from peewee import fn
+
 from api.db.db_models import DB, Conversation
+from api.db.services import hr_pi_service as hr_pi
 from api.db.services.api_service import API4ConversationService
 from api.db.services.common_service import CommonService
 from api.db.services.dialog_service import DialogService, async_chat
-from api.db.services import hr_pi_service as hr_pi
 from api.utils.chat_message_utils import stamp_user_message
+from api.utils.json_encode import json_dumps
 from common.constants import StatusEnum
 from common.misc_utils import get_uuid
 from common.time_utils import current_timestamp, get_format_time
@@ -309,6 +313,76 @@ class ConversationService(CommonService):
     # A crashed worker may be replaced until a final reply has been committed.
     # A later worker cannot publish using an expired claim.
     CHANNEL_CLAIM_SECONDS = 300
+    # The MySQL driver escapes serialized JSON a second time. Leave room for
+    # that expansion, the newest answer and its sources in the same UPDATE.
+    CHANNEL_PAGE_BYTES = 512 * 1024
+
+    @classmethod
+    def _archived_delivery(cls, conv, sender, business_id):
+        if business_id.startswith("arrival:"):
+            return False
+        # Only load candidate pages. Confirm both the actor and exact event ID
+        # in the decoded message, just as for the live conversation.
+        pages = cls.model.select(cls.model.message).where(
+            cls.model.dialog_id == conv.dialog_id,
+            cls.model.name == f"channel-history:{conv.id}",
+            fn.COALESCE(cls.model.message, "[]").contains(json_dumps(business_id)),
+        )
+        return any(
+            row.get("role") == "user" and row.get("business_id") == business_id and row.get("sender_id") == sender
+            for page in pages for row in page.message
+        )
+
+    @classmethod
+    def _page_private_history(cls, conv):
+        """Move completed turns to ordinary history rows under the active row's transaction and lock."""
+        messages = conv.message or []
+        starts = [i for i, m in enumerate(messages) if m.get("role") == "user"]
+        if len(starts) <= 4 or len(json_dumps([messages, conv.reference])) <= 2 * cls.CHANNEL_PAGE_BYTES:
+            return False
+        # The prompt and source picker both use at most four previous turns.
+        cut = starts[-4]
+        if any(m.get("claim_until", 0) > time.time() for m in messages[:cut]):
+            return False
+        recent = messages[cut:]
+        recent_ids = {m["id"] for m in recent if m.get("id")}
+        archived_ids = {m["id"] for m in messages[:cut] if m.get("id")}
+        by_turn = {}
+        retained = []
+        for ref in conv.reference or []:
+            mid = ref.get("message_id") if isinstance(ref, dict) else None
+            if mid in recent_ids:
+                retained.append(ref)
+            else:
+                by_turn.setdefault(mid if mid in archived_ids else None, []).append(ref)
+
+        def archive(rows, refs):
+            # Older channel messages have no provider event IDs to deduplicate.
+            suffix = "" if any(m.get("business_id") for m in rows) else ":legacy"
+            cls.model.create(
+                id=get_uuid(), dialog_id=conv.dialog_id, user_id=conv.user_id,
+                name=f"channel-history:{conv.id}{suffix}", message=rows, reference=refs,
+            )
+
+        page = []
+        sources = by_turn.pop(None, [])  # Preserve unlinked legacy sources without attributing them to the new turn.
+        size = len(json_dumps(sources))
+        starts[0] = 0  # Include an optional opening message.
+        for left, right in pairwise(starts):
+            if left >= cut:
+                break
+            turn = messages[left:right]
+            refs = [ref for msg in turn for ref in by_turn.pop(msg.get("id"), [])]
+            length = len(json_dumps([turn, refs]))
+            if page and size + length > cls.CHANNEL_PAGE_BYTES:
+                archive(page, sources)
+                page, sources, size = [], [], 0
+            page.extend(turn)
+            sources.extend(refs)
+            size += length
+        archive(page, sources)
+        conv.message, conv.reference = recent, retained
+        return True
 
     @classmethod
     @DB.connection_context()
@@ -323,6 +397,7 @@ class ConversationService(CommonService):
                 return "skip", [], []
             messages = list(conv.message or [])
             waiting = False
+            paged = False
             index = len(messages)
             for i, row in enumerate(messages):
                 if row.get("role") != "user" or row.get("sender_id") != sender:
@@ -346,12 +421,19 @@ class ConversationService(CommonService):
                 if waiting and row.get("claim_id") == attempt and row.get("claim_until", 0) > now + 30:
                     return "wait", [], []
             else:
+                if message.get("chat_type") == "p2p":
+                    if cls._archived_delivery(conv, sender, business_id):
+                        return "skip", [], []
+                    if not waiting and cls._page_private_history(conv):
+                        paged = True
+                        messages = list(conv.message)
+                        index = len(messages)
                 row = dict(message)
                 messages.append(row)
             row.update(claim_id=attempt, claim_until=now + cls.CHANNEL_CLAIM_SECONDS,
                        turn_status="waiting" if waiting else "running")
             conv.message = messages
-            conv.save(only=[cls.model.message])
+            conv.save(only=[cls.model.message, cls.model.reference] if paged else [cls.model.message])
             if waiting:
                 return "wait", [], []
             prefix = [m for m in messages[:index] if m.get("turn_status") not in {"waiting", "running"}]
