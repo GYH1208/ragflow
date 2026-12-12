@@ -1,0 +1,1196 @@
+[
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "已批准出差时间变更",
+    "question": "出差时间改了，原申请怎么处理？",
+    "evidence": "通常在原出差申请单提交变更。涉及跨月时需重新提交出差申请。",
+    "require": [
+      "(?:变更)",
+      "(?:跨月)",
+      "(?:重新提交|重新申请)"
+    ],
+    "id": "field-001",
+    "chunk": "fact-001"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "会议设备故障咨询",
+    "question": "开会用的设备不能用，应找谁处理？",
+    "evidence": "会议设备故障请联系信息技术支持人员。",
+    "require": [
+      "(?:信息技术|IT|技术支持)"
+    ],
+    "id": "field-002",
+    "chunk": "fact-002"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "工资条查询",
+    "question": "我在哪能查看个人工资条？",
+    "evidence": "从企业微信工作台进入人事系统，打开个人工资模块验证后查看。",
+    "require": [
+      "(?:企业微信)",
+      "(?:人事系统)",
+      "(?:工资)"
+    ],
+    "id": "field-003",
+    "chunk": "fact-003"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "出差餐补与接待用餐",
+    "question": "出差当天接待方已经提供午餐，当天餐补怎么报？",
+    "evidence": "该示例中，接待方提供午餐后，当日餐补减半，已提供的餐食费用不可重复报销。",
+    "require": [
+      "(?:减半|一半)",
+      "(?:不可重复|不能重复|不得重复|不重复)"
+    ],
+    "id": "field-004",
+    "chunk": "fact-004"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "办公用品发票缺少明细",
+    "question": "发票只写办公用品，没给明细，能直接交报销吗？",
+    "evidence": "先请开票方重新开具明细发票，或补充对应的明细清单，再提交报销。",
+    "require": [
+      "(?:明细发票)",
+      "(?:明细清单)"
+    ],
+    "id": "field-005",
+    "chunk": "fact-005"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "出差高铁席别",
+    "question": "出差乘高铁，资料给的席别标准是什么？",
+    "evidence": "出差乘高铁的标准为二等座。",
+    "require": [
+      "(?:二等座)"
+    ],
+    "id": "field-006",
+    "chunk": "fact-006"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "报销疑问咨询对象",
+    "question": "提交的报销单审核有疑问，该找谁？",
+    "evidence": "可咨询对接财务，也可联系当前单据的审核会计。",
+    "require": [
+      "(?:财务)",
+      "(?:审核会计|审核人|会计)"
+    ],
+    "id": "field-007",
+    "chunk": "fact-007"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "个人报销收款方式",
+    "question": "个人报销可以填支付平台账户作收款账户吗？",
+    "evidence": "个人报销使用银行账户收款，不支持支付平台账户。",
+    "require": [
+      "(?:银行)",
+      "(?:不支持|不可|不能|不得)"
+    ],
+    "id": "field-008",
+    "chunk": "fact-008"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "月度考勤确认期限",
+    "question": "每月考勤最迟哪天确认，哪里看截止时间？",
+    "evidence": "以当月考勤通知中明确的截止时间为准，须在规定期限内完成确认。",
+    "require": [
+      "(?:当月)",
+      "(?:通知)",
+      "(?:截止|期限|时间)"
+    ],
+    "id": "field-009",
+    "chunk": "fact-009"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "导师奖金申请",
+    "question": "符合条件后，导师奖金还要自己提交申请吗？",
+    "evidence": "无需单独申请，系统自动发起奖金审批，经审核后随薪资发放。",
+    "require": [
+      "(?:自动)",
+      "(?:审批)",
+      "(?:薪资|工资)"
+    ],
+    "id": "field-010",
+    "chunk": "fact-010"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "已审批出差的取消和调整",
+    "question": "出差申请已批，取消和调整行程分别选哪个操作？",
+    "evidence": "取消时使用作废，调整时选择变更并重新提交申请。",
+    "require": [
+      "(?:作废)",
+      "(?:变更)"
+    ],
+    "id": "field-011",
+    "chunk": "fact-011"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "请假申请系统",
+    "question": "请假在什么系统申请？",
+    "evidence": "提前在人事系统发起请假申请，可通过企业微信工作台进入。",
+    "require": [
+      "(?:人事系统)",
+      "(?:工作台)"
+    ],
+    "id": "field-012",
+    "chunk": "fact-012"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "高速通行费凭证",
+    "question": "高速过路费只有支付截图，能报销吗？",
+    "evidence": "单有支付截图无法通过审核，需要申领通行费发票。",
+    "require": [
+      "(?:无法|不能|不可以|不够)",
+      "(?:发票)"
+    ],
+    "id": "field-013",
+    "chunk": "fact-013"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "差旅财务",
+    "title": "管理会议交通和住宿费用科目",
+    "question": "年中或年末管理会议产生的交通费和住宿费，应计入什么科目？",
+    "evidence": "管理人员参加年中或年末会议的交通和住宿费用计入差旅费。",
+    "require": [
+      "(?:差旅费)"
+    ],
+    "id": "field-014",
+    "chunk": "fact-014"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "跨地区换工作后的社保转移",
+    "question": "换了工作地，社保一定要立刻转移吗？",
+    "evidence": "可以根据个人需要办理异地转移，并非每次更换工作地都必须转移。",
+    "require": [
+      "(?:个人需要|个人需求|实际需要)",
+      "(?:并非|不必|不用|不一定|无需|不需要)"
+    ],
+    "id": "field-015",
+    "chunk": "fact-015"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "团建预算余额查询",
+    "question": "我想查团队还剩多少团建预算，怎么办？",
+    "evidence": "可申请开通查询权限，在费用工作台的预算管理中查看预算余额。",
+    "require": [
+      "(?:权限)",
+      "(?:预算管理)",
+      "(?:余额)"
+    ],
+    "id": "field-016",
+    "chunk": "fact-016"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "可报销金额低于票面",
+    "question": "实际能报的比发票金额低，系统填哪个数？",
+    "evidence": "上传并识别发票后，在费用明细中把报销金额修改为实际可报金额。",
+    "require": [
+      "(?:明细)",
+      "(?:实际)"
+    ],
+    "id": "field-017",
+    "chunk": "fact-017"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "当天考勤异常处理",
+    "question": "今天出现缺卡或早退记录，一定要明天处理吗？",
+    "evidence": "缺卡、外勤、迟到和早退等异常均可在当天处理。",
+    "require": [
+      "(?:当天|当日)"
+    ],
+    "id": "field-018",
+    "chunk": "fact-018"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "差旅财务",
+    "title": "开票信息查询与复制",
+    "question": "去哪里复制公司完整开票信息？",
+    "evidence": "手机端可在企业微信个人发票抬头中复制，电脑端可在费用工作台个人开票信息中查看。",
+    "require": [
+      "(?:企业微信)",
+      "(?:发票抬头)",
+      "(?:工作台)"
+    ],
+    "id": "field-019",
+    "chunk": "fact-019"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "年末未报销的费用",
+    "question": "今年发生但还没提交的费用，年底要报备吗？",
+    "evidence": "当年发生、尚未报销的费用须按通知上报财务，逾期未上报的费用次年无法报销。",
+    "require": [
+      "(?:财务)",
+      "(?:上报|报备)",
+      "(?:次年|下一年|次年度)"
+    ],
+    "id": "field-020",
+    "chunk": "fact-020"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "公司系统订票后的个人报销",
+    "question": "公司订票系统出的车票，还要自己垫钱再报吗？",
+    "evidence": "公司统一结算，员工无需个人垫付，也无需再次报销。",
+    "require": [
+      "(?:公司.*结算)",
+      "(?:无需|不用|不必|不需要)",
+      "(?:垫付)"
+    ],
+    "id": "field-021",
+    "chunk": "fact-021"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "多地同时缴纳公积金",
+    "question": "可以在两个地方同时缴公积金吗？",
+    "evidence": "评测资料规定，同一人不能在多地同时缴纳公积金。",
+    "require": [
+      "(?:不能|不可|不得)",
+      "(?:同时)"
+    ],
+    "id": "field-022",
+    "chunk": "fact-022"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "离职前的财务交接",
+    "question": "离职前财务交接需要先查清哪些未结事项？",
+    "evidence": "在费用工作台核查尚未核销的预付款以及未还清的个人借款。",
+    "require": [
+      "(?:预付款)",
+      "(?:借款)"
+    ],
+    "id": "field-023",
+    "chunk": "fact-023"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "私车公用费用的前置手续",
+    "question": "第一次用私车办业务，报销前要先做什么？",
+    "evidence": "先在办公系统发起私车公用申请并签订协议。审批通过后，费用系统才开放相应报销功能。",
+    "require": [
+      "(?:申请)",
+      "(?:协议)",
+      "(?:审批)"
+    ],
+    "id": "field-024",
+    "chunk": "fact-024"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "发票识别后验真失败",
+    "question": "系统识别出来的信息和票面不符，验真失败怎么办？",
+    "evidence": "核对发票明细中的号码、金额等识别信息，修正错误后重新验真。",
+    "require": [
+      "(?:核对|检查)",
+      "(?:修正|更正|修改)",
+      "(?:验真)"
+    ],
+    "id": "field-025",
+    "chunk": "fact-025"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "尚在审批中的请假内容出错",
+    "question": "请假单填错了，审批还没有结束，我怎么改？",
+    "evidence": "先撤回申请，修改后重新提交。",
+    "require": [
+      "(?:撤回)",
+      "(?:重新提交|再提交)"
+    ],
+    "id": "field-026",
+    "chunk": "fact-026"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "出差审批后仍有考勤异常",
+    "question": "出差已获批，考勤却还显示异常，先核对什么？",
+    "evidence": "先核对已提交出差申请的日期和实际起止时间是否正确。",
+    "require": [
+      "(?:日期)",
+      "(?:时间)"
+    ],
+    "id": "field-027",
+    "chunk": "fact-027"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "办公打印机故障处理",
+    "question": "打印机出了故障，应该联系哪类支持人员？",
+    "evidence": "联系信息技术支持人员处理打印机故障。",
+    "require": [
+      "(?:信息技术|IT|技术支持)"
+    ],
+    "id": "field-028",
+    "chunk": "fact-028"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "下班打卡误操作",
+    "question": "操作失误，提前打了下班卡，怎么处理？",
+    "evidence": "等到正常下班时间，再在打卡签到中重新打卡。",
+    "require": [
+      "(?:下班时间)",
+      "(?:重新打卡|再次打卡|再打卡)"
+    ],
+    "id": "field-029",
+    "chunk": "fact-029"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "迟到后申请补卡",
+    "question": "迟到可以补卡吗？",
+    "evidence": "迟到不能用补卡处理。补卡适用于已到岗工作但忘记打卡的情形。",
+    "require": [
+      "(?:不能|不可|不可以)",
+      "(?:到岗)",
+      "(?:忘记|漏打|未打)"
+    ],
+    "id": "field-030",
+    "chunk": "fact-030"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "一张报销单的多个收款人",
+    "question": "同一报销单需要向几名员工分别打款，怎么填？",
+    "evidence": "分别填写费用明细的收款金额，并在相应明细选择收款人及其银行信息。",
+    "require": [
+      "(?:明细)",
+      "(?:收款人)",
+      "(?:银行)"
+    ],
+    "id": "field-031",
+    "chunk": "fact-031"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "不同地区产假天数咨询",
+    "question": "不同地区能休的产假天数一样吗，向谁确认？",
+    "evidence": "各地政策不同，可向考勤员核实适用的产假天数。",
+    "require": [
+      "(?:各地|地区|当地)",
+      "(?:不同|差异)",
+      "(?:考勤员)"
+    ],
+    "id": "field-032",
+    "chunk": "fact-032"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "个税明细查询",
+    "question": "怎么查自己某一年的个人所得税明细？",
+    "evidence": "在个人所得税应用中打开明细查询，选择相应年度后查询。",
+    "require": [
+      "(?:个人所得税)",
+      "(?:明细)",
+      "(?:年度|年份)"
+    ],
+    "id": "field-033",
+    "chunk": "fact-033"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "日常办公用品领取",
+    "question": "平时领办公用品要走哪一步？",
+    "evidence": "日常办公用品可在前台登记后领取。",
+    "require": [
+      "(?:前台)",
+      "(?:登记)"
+    ],
+    "id": "field-034",
+    "chunk": "fact-034"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "病假日期须对应证明",
+    "question": "今天开了病假证明，能把这次病假推迟到以后请吗？",
+    "evidence": "按证明所列日期请病假，不允许推迟到其他日期使用。",
+    "require": [
+      "(?:证明)",
+      "(?:日期)",
+      "(?:不允许|不能|不可|不得)"
+    ],
+    "id": "field-035",
+    "chunk": "fact-035"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "外出申请入口",
+    "question": "工作日外出办事，要在哪里新建外出申请？",
+    "evidence": "从企业微信工作台进入费用系统，在申请单中选择外出申请。",
+    "require": [
+      "(?:工作台)",
+      "(?:申请单)",
+      "(?:外出申请)"
+    ],
+    "id": "field-036",
+    "chunk": "fact-036"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "外出与出差行程重叠",
+    "question": "出差申请和外出申请的日期是否可以重叠？",
+    "evidence": "日期可以相同，实际时间段不能重叠。后一段行程应在前一段结束后开始。",
+    "require": [
+      "(?:日期|同一天)",
+      "(?:不能重叠|不可重叠|不得重叠|不能重合|不能.*交叉|时间段.*错开)"
+    ],
+    "id": "field-037",
+    "chunk": "fact-037"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "差旅补贴发票及填单",
+    "question": "差旅交通补贴要另外找发票、单独报一张吗？",
+    "evidence": "这类补贴不需要发票，通常与本次差旅的其他费用合并在同一张差旅报销单提交。",
+    "require": [
+      "(?:不需要发票|无需.*发票|不需.*发票)",
+      "(?:合并|同一张|一起)"
+    ],
+    "id": "field-038",
+    "chunk": "fact-038"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "休息日加班的有效记录",
+    "question": "休息日加班只提交了申请，上下班还需要打卡吗？",
+    "evidence": "需要。除加班申请外，还须有上下班打卡记录才能认定加班。",
+    "require": [
+      "(?:加班申请)",
+      "(?:上下班)",
+      "(?:打卡)"
+    ],
+    "id": "field-039",
+    "chunk": "fact-039"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "产假提交时间",
+    "question": "产假申请需要提前多久提交？",
+    "evidence": "在评测示例中，员工需提前一个月提交请假流程，经审批后休假。",
+    "require": [
+      "(?:一[个]?月|1个月)",
+      "(?:审批)"
+    ],
+    "id": "field-040",
+    "chunk": "fact-040"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "请假后不能按时返岗",
+    "question": "请假快结束了还回不到公司，我要怎么处理考勤？",
+    "evidence": "按实际需要延长的时长提交请假申请，否则可能产生考勤异常。",
+    "require": [
+      "(?:时长|时间)",
+      "(?:请假)",
+      "(?:异常)"
+    ],
+    "id": "field-041",
+    "chunk": "fact-041"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "发票已全额作废",
+    "question": "报销时发现发票已作废，该怎么处理？",
+    "evidence": "联系开票方重新开具有效发票。",
+    "require": [
+      "(?:开票方|销售方|供应商)",
+      "(?:重新|重开)"
+    ],
+    "id": "field-042",
+    "chunk": "fact-042"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "宿舍备用钥匙借还",
+    "question": "临时借了宿舍备用钥匙，最晚什么时候归还？",
+    "evidence": "借用的备用钥匙必须在当天归还。",
+    "require": [
+      "(?:当天|当日)"
+    ],
+    "id": "field-043",
+    "chunk": "fact-043"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "陪产假证明材料",
+    "question": "申请陪产假，要准备哪类证明材料？",
+    "evidence": "需结婚证及医院出具的生育相关证明。",
+    "require": [
+      "(?:结婚证)",
+      "(?:医院)",
+      "(?:证明)"
+    ],
+    "id": "field-044",
+    "chunk": "fact-044"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "紧急用印的审批顺序",
+    "question": "文件急着盖章，能先用印再补审批吗？",
+    "evidence": "紧急文件也应先提交用印申请并完成审批，再盖章。",
+    "require": [
+      "(?:先.*申请|先.*审批)",
+      "(?:再.*盖章|后.*盖章|后.*用印)"
+    ],
+    "id": "field-045",
+    "chunk": "fact-045"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "固定资产报废",
+    "question": "固定资产坏了没法用，我可以直接扔掉吗？",
+    "evidence": "先发起资产报废申请，审批通过后由行政安排处理。",
+    "require": [
+      "(?:报废申请)",
+      "(?:审批)",
+      "(?:行政)"
+    ],
+    "id": "field-046",
+    "chunk": "fact-046"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "机票报销凭证的优先顺序",
+    "question": "自己先买了出差机票，优先取哪种凭证？",
+    "evidence": "优先取得机票行程单。若只能开具发票，发票抬头应为公司。",
+    "require": [
+      "(?:行程单)",
+      "(?:公司)"
+    ],
+    "id": "field-047",
+    "chunk": "fact-047"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "电子发票打印职责",
+    "question": "报销的电子发票可以让财务代打印吗？",
+    "evidence": "报销人员自行打印电子发票并提交，财务负责审核。",
+    "require": [
+      "(?:自行打印|自己打印)",
+      "(?:财务)",
+      "(?:审核)"
+    ],
+    "id": "field-048",
+    "chunk": "fact-048"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "公益捐赠对公付款单据",
+    "question": "公司做公益捐赠需要对公支付，开什么付款单？",
+    "evidence": "公益捐赠对公支付使用标准付款单。",
+    "require": [
+      "(?:标准付款)"
+    ],
+    "id": "field-049",
+    "chunk": "fact-049"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "遗失工牌处理",
+    "question": "工牌丢了该去哪里处理？",
+    "evidence": "联系所在办公区的前台处理工牌遗失。",
+    "require": [
+      "(?:前台)"
+    ],
+    "id": "field-050",
+    "chunk": "fact-050"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "费用分摊原则",
+    "question": "我替另一个部门办事，费用应该记在哪个部门？",
+    "evidence": "将费用分摊给实际承担费用的部门。",
+    "require": [
+      "(?:分摊)",
+      "(?:实际)"
+    ],
+    "id": "field-051",
+    "chunk": "fact-051"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "餐饮发票与实付金额有差异",
+    "question": "我的餐费实付比票面金额少，要怎么填？",
+    "evidence": "可以按实际支付金额填报，并上传支付截图。",
+    "require": [
+      "(?:实际支付|实付)",
+      "(?:支付截图|付款截图)"
+    ],
+    "id": "field-052",
+    "chunk": "fact-052"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "统一安排会议住宿的凭证",
+    "question": "参会时主办方统一安排酒店，按实际住宿费报销要什么依据？",
+    "evidence": "统一安排的会议住宿可凭会议通知等会务材料按实际费用报销。",
+    "require": [
+      "(?:会议通知|会务材料)",
+      "(?:实际|实报实销)"
+    ],
+    "id": "field-053",
+    "chunk": "fact-053"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "入职后的社保缴费信息查询时间",
+    "question": "刚入职当月就能查到公司的社保缴费记录吗？",
+    "evidence": "登记和信息更新需要时间，员工一般在入职次月才能查到缴费信息。",
+    "require": [
+      "(?:次月|下个月|第二个月)"
+    ],
+    "id": "field-054",
+    "chunk": "fact-054"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "未核销业务的查询入口",
+    "question": "哪里能看到之前预付但仍未核销的款项？",
+    "evidence": "在费用工作台的对公支付模块打开未核销业务明细，搜索对应单据。",
+    "require": [
+      "(?:对公支付)",
+      "(?:未核销业务明细)"
+    ],
+    "id": "field-055",
+    "chunk": "fact-055"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "休息日因公外出申请组合",
+    "question": "休息日需要外出，先提交哪两个申请？",
+    "evidence": "先提交加班申请，再提交外出申请。",
+    "require": [
+      "(?:先.*加班)",
+      "(?:再.*外出)"
+    ],
+    "id": "field-056",
+    "chunk": "fact-056"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "预订差旅机酒的前置审批",
+    "question": "要出差订酒店或机票，可以先订后提申请吗？",
+    "evidence": "先提交出差申请并完成审批，再到差旅平台预订。",
+    "require": [
+      "(?:出差申请)",
+      "(?:审批)",
+      "(?:差旅平台)"
+    ],
+    "id": "field-057",
+    "chunk": "fact-057"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "考勤单跨月审批",
+    "question": "考勤申请可以跨月审批吗？",
+    "evidence": "应在当月提交并完成审批，不可跨月。尚未审批完成的流程无法计入考勤。",
+    "require": [
+      "(?:当月)",
+      "(?:跨月)",
+      "(?:无法计入|不能计入|不计入)"
+    ],
+    "id": "field-058",
+    "chunk": "fact-058"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "没有调休余额",
+    "question": "没有调休余额，可以先申请调休吗？",
+    "evidence": "须先有加班工时再调休，只能使用调休日之前已产生的工时。",
+    "require": [
+      "(?:工时)",
+      "(?:先.*加班|之前|此前|已产生)"
+    ],
+    "id": "field-059",
+    "chunk": "fact-059"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "出差申请提交人",
+    "question": "出差申请可以让同事替我提吗？",
+    "evidence": "应由出差员工本人在系统提交。",
+    "require": [
+      "(?:本人)"
+    ],
+    "id": "field-060",
+    "chunk": "fact-060"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "社保卡及公积金卡办理人",
+    "question": "社保卡、公积金卡是否可以由公司替我办？",
+    "evidence": "这两类卡需由员工本人办理，公司无法代办。",
+    "require": [
+      "(?:本人)",
+      "(?:无法|不能|不可|不代办)"
+    ],
+    "id": "field-061",
+    "chunk": "fact-061"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "月度补卡次数口径",
+    "question": "休息日忘记打卡补了一次，算进月度补卡次数吗？",
+    "evidence": "月度次数仅计入工作日的补卡，休息日补卡不计入。",
+    "require": [
+      "(?:工作日)",
+      "(?:休息日)",
+      "(?:不计|不算|不纳入)"
+    ],
+    "id": "field-062",
+    "chunk": "fact-062"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "停车办理入口",
+    "question": "申请办公区停车应该先找哪个窗口？",
+    "evidence": "先到所在办公区前台登记并提出申请。",
+    "require": [
+      "(?:前台)",
+      "(?:登记)"
+    ],
+    "id": "field-063",
+    "chunk": "fact-063"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "市内外出与市外出差",
+    "question": "因公到市内和市外工作，分别要提什么申请？",
+    "evidence": "市内工作提交外出申请，市外工作提交出差申请。",
+    "require": [
+      "(?:市内.*外出)",
+      "(?:市外.*出差)"
+    ],
+    "id": "field-064",
+    "chunk": "fact-064"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "固定资产领用申请入口",
+    "question": "需要新领一项固定资产，去哪发申请？",
+    "evidence": "在办公系统的资产管理模块提交，并按所需资产选择对应类别。",
+    "require": [
+      "(?:资产管理)",
+      "(?:类别|分类|类型)"
+    ],
+    "id": "field-065",
+    "chunk": "fact-065"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "入职前后交通费用分类",
+    "question": "签劳动合同以前发生的入职交通费算差旅费吗？",
+    "evidence": "签订劳动合同前发生的入职交通费计入招聘费用。入职后因公外出产生的交通费才计入差旅费。",
+    "require": [
+      "(?:招聘)",
+      "(?:差旅)"
+    ],
+    "id": "field-066",
+    "chunk": "fact-066"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "分期付款使用同一张发票",
+    "question": "发票已经随第一笔付款提交，第二笔还能用同一张吗？",
+    "evidence": "分次付款可重复上传同一张发票，各次付款累计不得超过发票金额。",
+    "require": [
+      "(?:同一|同张)",
+      "(?:累计|合计|总额)",
+      "(?:不.*超过)"
+    ],
+    "id": "field-067",
+    "chunk": "fact-067"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "一张发票含多类费用",
+    "question": "一张票里既有餐费又有住宿费，怎么填费用明细？",
+    "evidence": "分别增加费用明细，分项填写，各项合计不得超过发票金额。",
+    "require": [
+      "(?:分别|分项|分开)",
+      "(?:不得超过|不能超过|不超过)"
+    ],
+    "id": "field-068",
+    "chunk": "fact-068"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "人事福利",
+    "title": "员工证明申请入口",
+    "question": "在职证明怎么申请？",
+    "evidence": "由本人进入人事系统的证明模块申请在职证明。",
+    "require": [
+      "(?:本人)",
+      "(?:人事系统)",
+      "(?:证明)"
+    ],
+    "id": "field-069",
+    "chunk": "fact-069"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "跨年尚未核销的预付款",
+    "question": "预付款到年底还没核销，要跟财务说明吗？",
+    "evidence": "当年支付、尚未核销的预付款需要按内部通知时间报备财务。",
+    "require": [
+      "(?:财务)",
+      "(?:报备|上报)",
+      "(?:通知)"
+    ],
+    "id": "field-070",
+    "chunk": "fact-070"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "员工福利礼品发票种类",
+    "question": "为员工购买节日礼物，应让商家开哪种发票？",
+    "evidence": "员工节日礼品等福利费用统一开具普通发票。",
+    "require": [
+      "(?:普通发票|普票)"
+    ],
+    "id": "field-071",
+    "chunk": "fact-071"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "陪产假证明暂未取得",
+    "question": "医院正式出生证明还没拿到，可以先提陪产假吗？",
+    "evidence": "可以先提交陪产假申请，同时附上医院出具的住院单据等证明，交由审批。",
+    "require": [
+      "(?:住院)",
+      "(?:医院)",
+      "(?:审批)"
+    ],
+    "id": "field-072",
+    "chunk": "fact-072"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "人事福利",
+    "title": "社保公积金查询渠道",
+    "question": "在哪里查询社保和公积金？",
+    "evidence": "可在微信或支付宝的服务入口选择社保卡或公积金，再按提示查询。",
+    "require": [
+      "(?:微信)",
+      "(?:支付宝)"
+    ],
+    "id": "field-073",
+    "chunk": "fact-073"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "差旅财务",
+    "title": "报销单当前审批进度查询",
+    "question": "想查自己的报销走到哪一步了，在哪里看？",
+    "evidence": "在费用工作台打开自己的单据，查看该单据当前审批节点和待处理人。",
+    "require": [
+      "(?:单据)",
+      "(?:审批)",
+      "(?:节点|待处理人|负责人)"
+    ],
+    "id": "field-074",
+    "chunk": "fact-074"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "丢失纸质发票原件",
+    "question": "纸质发票原件找不到了，应该向供应商要什么？",
+    "evidence": "向供应商索取发票相关联次的复印件或扫描件，并加盖对方公司公章。",
+    "require": [
+      "(?:复印件|扫描件)",
+      "(?:公章)"
+    ],
+    "id": "field-075",
+    "chunk": "fact-075"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "外出时的打卡要求",
+    "question": "外出需要打卡吗？",
+    "evidence": "需要。离开公司和结束外出时均需进行外勤打卡。",
+    "require": [
+      "(?:离开|离司|离开公司前)",
+      "(?:结束|返回)",
+      "(?:打卡)"
+    ],
+    "id": "field-076",
+    "chunk": "fact-076"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "合同与一般文件用印入口",
+    "question": "合同盖章和一般文件盖章走同一条申请流程吗？",
+    "evidence": "合同进入合同管理中的合同审批流程，一般文件提交用印申请。",
+    "require": [
+      "(?:合同审批)",
+      "(?:用印申请)"
+    ],
+    "id": "field-077",
+    "chunk": "fact-077"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "私车公用补贴标准咨询",
+    "question": "我的私车补贴标准有疑问，应该问哪个岗位？",
+    "evidence": "可向行政人员或行政经理咨询私车公用补贴标准。",
+    "require": [
+      "(?:行政)"
+    ],
+    "id": "field-078",
+    "chunk": "fact-078"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "考勤异常处理入口",
+    "question": "考勤异常在哪里可以进入处理？",
+    "evidence": "从企业微信工作台进入人事系统，在考勤日历中选中异常记录并点击处理。",
+    "require": [
+      "(?:工作台)",
+      "(?:考勤日历)",
+      "(?:异常)"
+    ],
+    "id": "field-079",
+    "chunk": "fact-079"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "扫描件上加盖公司印章",
+    "question": "对方只发来合同扫描件，我们可以直接在上面盖章吗？",
+    "evidence": "按该资料的纸质合同流程，应在纸质原件上加盖双方公章。",
+    "require": [
+      "(?:纸质原件|纸质合同原件)",
+      "(?:双方)"
+    ],
+    "id": "field-080",
+    "chunk": "fact-080"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "人事福利",
+    "title": "导师奖金发放节点",
+    "question": "新员工转正后导师奖金什么时候走流程？",
+    "evidence": "新员工转正流程结束后，系统自动发起导师奖金审批流程。",
+    "require": [
+      "(?:转正)",
+      "(?:自动)",
+      "(?:审批)"
+    ],
+    "id": "field-081",
+    "chunk": "fact-081"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "费用明细的批量分摊",
+    "question": "几十条费用明细要一起分摊，有快速操作吗？",
+    "evidence": "勾选需要分摊的费用明细，点击批量分摊。",
+    "require": [
+      "(?:勾选|选中)",
+      "(?:批量分摊)"
+    ],
+    "id": "field-082",
+    "chunk": "fact-082"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "因公消费的报销凭证",
+    "question": "因公消费没有拿到发票，能直接报销吗？",
+    "evidence": "应取得与业务相符的发票并附齐材料。缺少发票无法完成该报销流程。",
+    "require": [
+      "(?:发票)",
+      "(?:无法|不能|不可)"
+    ],
+    "id": "field-083",
+    "chunk": "fact-083"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "会议来访接待申请",
+    "question": "需要会议接待服务，事前应完成什么手续？",
+    "evidence": "提前一个工作日在办公系统完成来访接待申请审批。",
+    "require": [
+      "(?:一个工作日|1个工作日)",
+      "(?:来访接待)",
+      "(?:审批)"
+    ],
+    "id": "field-084",
+    "chunk": "fact-084"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "休假考勤",
+    "title": "休息日加班工时取值",
+    "question": "休息日加班时长怎么核算？",
+    "evidence": "比较加班申请时间与实际打卡时间，以较短的一方核算加班时长。",
+    "require": [
+      "(?:申请)",
+      "(?:打卡)",
+      "(?:较短|较少|较小|取小|取短)"
+    ],
+    "id": "field-085",
+    "chunk": "fact-085"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "病假证明按合并天数计算",
+    "question": "连续病假拆成两单，证明材料按每单还是合并天数准备？",
+    "evidence": "按合并后的病假天数准备证明材料。",
+    "require": [
+      "(?:合并|合计)",
+      "(?:天数)"
+    ],
+    "id": "field-086",
+    "chunk": "fact-086"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "休假考勤",
+    "title": "多人同行的外出申请",
+    "question": "一组同事一起外出，每个人都要各交一张吗？",
+    "evidence": "可在一张外出申请中添加同行人，无需每人重复提交。",
+    "require": [
+      "(?:同行人)",
+      "(?:无需|不用|不必|不需要)"
+    ],
+    "id": "field-087",
+    "chunk": "fact-087"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "差旅财务",
+    "title": "同票跨单据核销",
+    "question": "几个同事的预付款合开了一张发票，怎么分别核销？",
+    "evidence": "可以把同一张发票上传到不同单据，累计核销金额不得超过票面金额。",
+    "require": [
+      "(?:不同单据|分别)",
+      "(?:累计|合计)",
+      "(?:不.*超过)"
+    ],
+    "id": "field-088",
+    "chunk": "fact-088"
+  },
+  {
+    "source": "anonymous_history",
+    "group": "办公协作",
+    "title": "会议室预订",
+    "question": "怎么预约会议室？",
+    "evidence": "在办公系统的会议管理中选择会议室和时间，填写会议信息，提交预约。",
+    "require": [
+      "(?:会议管理)",
+      "(?:会议室)",
+      "(?:时间)"
+    ],
+    "id": "field-089",
+    "chunk": "fact-089"
+  },
+  {
+    "source": "maintained_faq_paraphrase",
+    "group": "行政服务",
+    "title": "工作服领取",
+    "question": "新来的员工要领工服，去什么地方办理？",
+    "evidence": "可到所在办公区前台登记并领取统一工作服。",
+    "require": [
+      "(?:前台)",
+      "(?:登记)"
+    ],
+    "id": "field-090",
+    "chunk": "fact-090"
+  }
+]

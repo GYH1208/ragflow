@@ -21,7 +21,7 @@ def port():
         return sock.getsockname()[1]
 
 
-def start(stack, command, env, listen_port):
+def start(stack, command, env, listen_port, *, startup_timeout=15):
     proc = subprocess.Popen(command, env=env, cwd=ROOT)
 
     def stop():
@@ -33,7 +33,8 @@ def start(stack, command, env, listen_port):
             proc.wait()
 
     stack.callback(stop)
-    for _ in range(150):
+    until = time.monotonic() + startup_timeout
+    while time.monotonic() < until:
         if proc.poll() is not None:
             raise RuntimeError(f"Local fixture process exited ({proc.returncode})")
         try:

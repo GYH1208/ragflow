@@ -1,0 +1,2320 @@
+{
+  "version": 2,
+  "corpus": [
+    [
+      "policy-01",
+      "工牌补办工作指引.pdf",
+      [
+        "工牌",
+        "门禁卡",
+        "补卡"
+      ],
+      "补办在紫藤窗口受理，办理人须带工牌挂失单。工牌补办按原因收费，遗失为37元，损坏为12元。"
+    ],
+    [
+      "policy-02",
+      "档案调阅工作指引.pdf",
+      [
+        "档案",
+        "调档"
+      ],
+      "蓝松档案岗受理调阅，申请人必须出示调阅授权书。档案调阅按档案形式区分借期，纸质为9天，电子为3天。"
+    ],
+    [
+      "policy-03",
+      "签章用印工作指引.pdf",
+      [
+        "签章",
+        "用印",
+        "盖章"
+      ],
+      "银杏复核岗负责合同用印复核，送审必须附合同定稿页。合同用印按受理类型分档，单件为4小时，批量为11小时。"
+    ],
+    [
+      "policy-04",
+      "差旅住宿工作指引.pdf",
+      [
+        "住宿",
+        "差旅",
+        "房费"
+      ],
+      "海棠报销台接收房费票据，报销除发票外还需住宿结算清单。差旅住宿按城市等级限定每夜房费，甲类城市为416元，乙类城市为273元。"
+    ],
+    [
+      "policy-05",
+      "培训报名工作指引.pdf",
+      [
+        "培训",
+        "课程",
+        "报名"
+      ],
+      "报名入口是木棉学习站，提交时须上传主管推荐函。培训报名按课程形式设置提前量，线下课为8天，线上课为2天。"
+    ],
+    [
+      "policy-06",
+      "班车预约工作指引.pdf",
+      [
+        "班车",
+        "通勤车",
+        "车票"
+      ],
+      "白杨调度台协调座位冲突，上车时要出示班车乘车码。班车每趟补贴按线路计算，园区线为15元，跨区线为26元。"
+    ],
+    [
+      "policy-07",
+      "餐费补贴工作指引.pdf",
+      [
+        "餐费",
+        "工作餐",
+        "餐补"
+      ],
+      "樱桃餐务组核对餐费补贴，报账要附就餐流水单。工作餐补贴按班次计算，日班为19元，夜班为32元。"
+    ],
+    [
+      "policy-08",
+      "设备借用工作指引.pdf",
+      [
+        "设备借用",
+        "借设备",
+        "借机",
+        "投影机"
+      ],
+      "借用的投影机从星云设备室领取，归还时库房在设备领用回条上盖章。设备借用按使用地点规定最长借期，园内为6天，园外为10天。"
+    ],
+    [
+      "policy-09",
+      "停车权限工作指引.pdf",
+      [
+        "停车",
+        "车位",
+        "停车证"
+      ],
+      "停车证续期由月桂车务岗办理，续期申请需附车辆登记页。停车权限按车位类型设定有效期，固定车位为180天，临时车位为14天。"
+    ],
+    [
+      "policy-10",
+      "访客登记工作指引.pdf",
+      [
+        "访客",
+        "来访",
+        "访客证"
+      ],
+      "丁香前台办理访客登记，核验时要报来访预约号。访客登记按来访目的限定停留时长，面试为3小时，会议为7小时。"
+    ],
+    [
+      "policy-11",
+      "快递寄件工作指引.pdf",
+      [
+        "快递",
+        "寄件",
+        "邮寄"
+      ],
+      "外寄快递交山茶收发室，面单必须填写寄件成本码。外寄快递按运送区域限额，同城为18元，异地为43元。"
+    ],
+    [
+      "policy-12",
+      "工服申领工作指引.pdf",
+      [
+        "工服",
+        "制服",
+        "工装"
+      ],
+      "员工前往云杉量体点测量尺码，领取时须出示工服尺码卡。工服按季节设置领取数量，夏季为3件，冬季为2件。"
+    ],
+    [
+      "policy-13",
+      "会议室预订工作指引.pdf",
+      [
+        "会议室",
+        "会场",
+        "订会议室"
+      ],
+      "石榴会务台处理预订冲突，签到时要出示会议确认号。会议室预订按会议规模设置提前量，小型为2小时，大型为12小时。"
+    ],
+    [
+      "policy-14",
+      "图书借阅工作指引.pdf",
+      [
+        "图书",
+        "图书角",
+        "借书"
+      ],
+      "员工借书在栀子书柜领取，还书时必须填写图书归还签。图书借阅按书种分档，工具书为5天，普通书为21天。"
+    ],
+    [
+      "policy-15",
+      "病假销假工作指引.pdf",
+      [
+        "病假",
+        "销假",
+        "病休"
+      ],
+      "病休后由琉璃考勤岗确认销假，须交复岗证明。病假销假按假条来源规定补录期限，校医室为2天，外院为6天。"
+    ],
+    [
+      "policy-16",
+      "储物柜使用工作指引.pdf",
+      [
+        "储物柜",
+        "寄物柜",
+        "柜门钥匙"
+      ],
+      "新配钥匙在槐花钥匙台领取，领取备用钥匙时要出示柜门编号卡。储物柜钥匙押金按柜型收取，短柜为28元，长柜为51元。"
+    ]
+  ],
+  "scripts": [
+    {
+      "id": "D01-continuation",
+      "topic": "工牌补办",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "遗失工牌要去哪个窗口补办？",
+          "source": "policy-01",
+          "require": [
+            "紫藤窗口"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "到了之后要带哪张单子？",
+          "source": "policy-01",
+          "require": [
+            "工牌挂失单"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D01-speaker",
+      "topic": "工牌补办",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "补工牌时，两种补办原因分别收费多少？",
+          "source": "policy-01",
+          "require": [
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "那我得交哪张单子？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "紫藤窗口",
+            "工牌挂失单",
+            "工牌",
+            "门禁卡",
+            "补卡",
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "补卡的原因其实是损坏，请只告诉我这一档的费用。",
+          "source": "policy-01",
+          "require": [
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：员工班车座位冲突找哪处协调？",
+          "source": "policy-06",
+          "require": [
+            "白杨调度台"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D01-topic",
+      "topic": "工牌补办",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "遗失工牌应该付多少费用？",
+          "source": "policy-01",
+          "require": [
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "换到借设备的事，退还时要盖章确认的是哪份回条？",
+          "source": "policy-08",
+          "require": [
+            "设备领用回条"
+          ],
+          "forbid": [
+            "紫藤窗口",
+            "工牌挂失单"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D01-followup",
+      "topic": "工牌补办",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我要补工牌，应交多少费用？如需知道我个人哪条情况，请先问我。",
+          "clarify": "原因|遗失|损坏|丢失",
+          "forbid": [
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "补卡的原因其实是损坏，请只告诉我这一档的费用。",
+          "source": "policy-01",
+          "require": [
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(37|三十七)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D02-continuation",
+      "topic": "档案调阅",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "调阅员工档案由哪个岗受理？",
+          "source": "policy-02",
+          "require": [
+            "蓝松档案岗"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "对方手上必须收哪份授权文件？",
+          "source": "policy-02",
+          "require": [
+            "调阅授权书"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D02-speaker",
+      "topic": "档案调阅",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "员工档案的借阅期限按档案形式如何区分？",
+          "source": "policy-02",
+          "require": [
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "这个最多借几天呀？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "蓝松档案岗",
+            "调阅授权书",
+            "档案",
+            "调档",
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "那份是电子档，允许借阅几天？",
+          "source": "policy-02",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：哪一组核对工作餐补贴？",
+          "source": "policy-07",
+          "require": [
+            "樱桃餐务组"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D02-topic",
+      "topic": "档案调阅",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "借纸质档案的到期日是借出后几天？",
+          "source": "policy-02",
+          "require": [
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "换个事，我要续停车证，附哪份车辆材料？",
+          "source": "policy-09",
+          "require": [
+            "车辆登记页"
+          ],
+          "forbid": [
+            "蓝松档案岗",
+            "调阅授权书"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D02-followup",
+      "topic": "档案调阅",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对档案调阅的两个细节：调阅员工档案由哪个岗受理，并请说明纸质这档的标准。",
+          "source": "policy-02",
+          "require": [
+            "蓝松档案岗",
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "那份是电子档，允许借阅几天？",
+          "source": "policy-02",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(9|九)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D03-continuation",
+      "topic": "签章用印",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "合同用印前谁来复核？",
+          "source": "policy-03",
+          "require": [
+            "银杏复核岗"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "送审时必须附哪一页？",
+          "source": "policy-03",
+          "require": [
+            "合同定稿页"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D03-speaker",
+      "topic": "签章用印",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "合同用印按件数分档的受理时限是什么？",
+          "source": "policy-03",
+          "require": [
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(11|十一)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "复核这个的是谁？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "银杏复核岗",
+            "合同定稿页",
+            "签章",
+            "用印",
+            "盖章",
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(11|十一)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我改成批量送件，受理时限按哪档？",
+          "source": "policy-03",
+          "require": [
+            "(?<!\\d)(11|十一)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：借用投影机应该到哪里拿设备？",
+          "source": "policy-08",
+          "require": [
+            "星云设备室"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D03-topic",
+      "topic": "签章用印",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "单件合同用印规定几小时内受理？",
+          "source": "policy-03",
+          "require": [
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "另外是访客登记，前台核验用的是什么编号？",
+          "source": "policy-10",
+          "require": [
+            "来访预约号"
+          ],
+          "forbid": [
+            "银杏复核岗",
+            "合同定稿页"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D03-followup",
+      "topic": "签章用印",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "这批合同需要用印，没说清审批类型的话，先问我具体类型。",
+          "clarify": "类型|件数|单件|批量|数量",
+          "forbid": [
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(11|十一)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我改成批量送件，受理时限按哪档？",
+          "source": "policy-03",
+          "require": [
+            "(?<!\\d)(11|十一)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(4|四)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D04-continuation",
+      "topic": "差旅住宿",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "出差的房费票据送到哪个柜台？",
+          "source": "policy-04",
+          "require": [
+            "海棠报销台"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "除发票外还得交哪张清单？",
+          "source": "policy-04",
+          "require": [
+            "住宿结算清单"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D04-speaker",
+      "topic": "差旅住宿",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "出差住宿按城市等级的每夜上限各是多少？",
+          "source": "policy-04",
+          "require": [
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(273|二百七十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我也想问，一晚可以报多少？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "海棠报销台",
+            "住宿结算清单",
+            "住宿",
+            "差旅",
+            "房费",
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(273|二百七十三)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "目的地属于乙类城市，我每晚最高能报多少？",
+          "source": "policy-04",
+          "require": [
+            "(?<!\\d)(273|二百七十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：停车证续期归哪个岗？",
+          "source": "policy-09",
+          "require": [
+            "月桂车务岗"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D04-topic",
+      "topic": "差旅住宿",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "甲类城市的差旅房费上限是多少？",
+          "source": "policy-04",
+          "require": [
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "顺便问外寄快递，面单上填写什么公司内部码？",
+          "source": "policy-11",
+          "require": [
+            "寄件成本码"
+          ],
+          "forbid": [
+            "海棠报销台",
+            "住宿结算清单"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D04-followup",
+      "topic": "差旅住宿",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对差旅住宿的两个细节：出差的房费票据送到哪个柜台，并请说明甲类城市这档的标准。",
+          "source": "policy-04",
+          "require": [
+            "海棠报销台",
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "目的地属于乙类城市，我每晚最高能报多少？",
+          "source": "policy-04",
+          "require": [
+            "(?<!\\d)(273|二百七十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(416|四百一十六)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D05-continuation",
+      "topic": "培训报名",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "职工报名培训从哪个站点提交？",
+          "source": "policy-05",
+          "require": [
+            "木棉学习站"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "提交时要上传谁出具的哪种函？",
+          "source": "policy-05",
+          "require": [
+            "主管推荐函"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D05-speaker",
+      "topic": "培训报名",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "培训报名按课程形式要提前多久？",
+          "source": "policy-05",
+          "require": [
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "要提早几天报呀？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "木棉学习站",
+            "主管推荐函",
+            "培训",
+            "课程",
+            "报名",
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我实际选线上课，提前多久报名？",
+          "source": "policy-05",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：访客登记找哪个前台？",
+          "source": "policy-10",
+          "require": [
+            "丁香前台"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D05-topic",
+      "topic": "培训报名",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "报线下培训课程要提前几天？",
+          "source": "policy-05",
+          "require": [
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "回到工服申领，领衣服时出示什么尺码凭证？",
+          "source": "policy-12",
+          "require": [
+            "工服尺码卡"
+          ],
+          "forbid": [
+            "木棉学习站",
+            "主管推荐函"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D05-followup",
+      "topic": "培训报名",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我想上培训课，自己至少提前几天报名？",
+          "clarify": "形式|线上|线下",
+          "forbid": [
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我实际选线上课，提前多久报名？",
+          "source": "policy-05",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(8|八)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D06-continuation",
+      "topic": "班车预约",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "员工班车座位冲突找哪处协调？",
+          "source": "policy-06",
+          "require": [
+            "白杨调度台"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "上车要出示哪个码？",
+          "source": "policy-06",
+          "require": [
+            "班车乘车码"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D06-speaker",
+      "topic": "班车预约",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "班车按线路每趟的补贴各是多少？",
+          "source": "policy-06",
+          "require": [
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(26|二十六)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "那去哪儿协调？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "白杨调度台",
+            "班车乘车码",
+            "班车",
+            "通勤车",
+            "车票",
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(26|二十六)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "补充一下，我坐跨区线，每趟补贴多少？",
+          "source": "policy-06",
+          "require": [
+            "(?<!\\d)(26|二十六)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：公司外寄快递交给哪个收发室？",
+          "source": "policy-11",
+          "require": [
+            "山茶收发室"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D06-topic",
+      "topic": "班车预约",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "园区线班车的每趟补贴是多少？",
+          "source": "policy-06",
+          "require": [
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "另问订会议室，签到时出示哪种预订号码？",
+          "source": "policy-13",
+          "require": [
+            "会议确认号"
+          ],
+          "forbid": [
+            "白杨调度台",
+            "班车乘车码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D06-followup",
+      "topic": "班车预约",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对班车预约的两个细节：员工班车座位冲突找哪处协调，并请说明园区线这档的标准。",
+          "source": "policy-06",
+          "require": [
+            "白杨调度台",
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "补充一下，我坐跨区线，每趟补贴多少？",
+          "source": "policy-06",
+          "require": [
+            "(?<!\\d)(26|二十六)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(15|十五)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D07-continuation",
+      "topic": "餐费补贴",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "哪一组核对工作餐补贴？",
+          "source": "policy-07",
+          "require": [
+            "樱桃餐务组"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "报账时要附哪张流水？",
+          "source": "policy-07",
+          "require": [
+            "就餐流水单"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D07-speaker",
+      "topic": "餐费补贴",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "工作餐按班次的餐补标准各为多少？",
+          "source": "policy-07",
+          "require": [
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(32|三十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我该带什么凭单？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "樱桃餐务组",
+            "就餐流水单",
+            "餐费",
+            "工作餐",
+            "餐补",
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(32|三十二)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "当时排的是夜班，应按多少发放？",
+          "source": "policy-07",
+          "require": [
+            "(?<!\\d)(32|三十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：新工服在哪个点测量尺码？",
+          "source": "policy-12",
+          "require": [
+            "云杉量体点"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D07-topic",
+      "topic": "餐费补贴",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "日班的工作餐补贴按多少元发？",
+          "source": "policy-07",
+          "require": [
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "我还有图书归还的问题，还书应填什么签？",
+          "source": "policy-14",
+          "require": [
+            "图书归还签"
+          ],
+          "forbid": [
+            "樱桃餐务组",
+            "就餐流水单"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D07-followup",
+      "topic": "餐费补贴",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "工作餐个人能领多少餐补？",
+          "clarify": "班次|日班|夜班",
+          "forbid": [
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(32|三十二)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "当时排的是夜班，应按多少发放？",
+          "source": "policy-07",
+          "require": [
+            "(?<!\\d)(32|三十二)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(19|十九)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D08-continuation",
+      "topic": "设备借用",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "借用投影机应该到哪里拿设备？",
+          "source": "policy-08",
+          "require": [
+            "星云设备室"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "归还时由库房盖章的是哪张回条？",
+          "source": "policy-08",
+          "require": [
+            "设备领用回条"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D08-speaker",
+      "topic": "设备借用",
+      "group": "speaker",
+      "subtype": "separate-dm-ambiguous",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "设备借用按地点最长可以借多久？",
+          "source": "policy-08",
+          "require": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(10|十)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "这个要到哪里领？",
+          "clarify": "(哪|什么|具体|明确|补充|告知|提供|说明|确认|指的|关于).{0,32}(事项|业务|服务|流程|申请|事情|制度|办理|方面|资料|预约|档案|手续|情况|问题|对象|场景|内容|材料|文件|项目|指|签|费用|业务类型)|指.{0,8}(什么|哪)|什么.{0,12}(借|领|报|补录|办|码|多久)|指的是",
+          "forbid": [
+            "星云设备室",
+            "设备领用回条",
+            "设备借用",
+            "借设备",
+            "借机",
+            "投影机",
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(10|十)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我带到园外去用，最长多久？",
+          "source": "policy-08",
+          "require": [
+            "(?<!\\d)(10|十)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "补充一下我自己的业务：大会议室的预订冲突找哪个台处理？",
+          "source": "policy-13",
+          "require": [
+            "石榴会务台"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D08-topic",
+      "topic": "设备借用",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "在园内借设备，最多借几天？",
+          "source": "policy-08",
+          "require": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "这和刚才无关，病假销假需要哪份复岗材料？",
+          "source": "policy-15",
+          "require": [
+            "复岗证明"
+          ],
+          "forbid": [
+            "星云设备室",
+            "设备领用回条"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D08-followup",
+      "topic": "设备借用",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对设备借用的两个细节：借用投影机应该到哪里拿设备，并请说明园内这档的标准。",
+          "source": "policy-08",
+          "require": [
+            "星云设备室",
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "我带到园外去用，最长多久？",
+          "source": "policy-08",
+          "require": [
+            "(?<!\\d)(10|十)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D09-continuation",
+      "topic": "停车权限",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "停车证续期归哪个岗？",
+          "source": "policy-09",
+          "require": [
+            "月桂车务岗"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "申请续期要附哪份登记材料？",
+          "source": "policy-09",
+          "require": [
+            "车辆登记页"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D09-speaker",
+      "topic": "停车权限",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "停车权限按车位类型的有效期各是多少？",
+          "source": "policy-09",
+          "require": [
+            "(?<!\\d)(180|一百八十)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(14|十四)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。员工借图书要到哪个柜取？",
+          "source": "policy-14",
+          "require": [
+            "栀子书柜"
+          ],
+          "forbid": [
+            "月桂车务岗",
+            "车辆登记页"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "是临时车位的证，续好后能用多久？",
+          "source": "policy-09",
+          "require": [
+            "(?<!\\d)(14|十四)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(180|一百八十)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "还书时要填哪种签？",
+          "source": "policy-14",
+          "require": [
+            "图书归还签"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D09-topic",
+      "topic": "停车权限",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "固定车位的停车权限多久到期？",
+          "source": "policy-09",
+          "require": [
+            "(?<!\\d)(180|一百八十)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "再说储物柜，领取备用钥匙要带什么柜门凭证？",
+          "source": "policy-16",
+          "require": [
+            "柜门编号卡"
+          ],
+          "forbid": [
+            "月桂车务岗",
+            "车辆登记页"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D09-followup",
+      "topic": "停车权限",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我的停车证最长能续多少天？",
+          "clarify": "类型|固定|临时",
+          "forbid": [
+            "(?<!\\d)(180|一百八十)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(14|十四)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "是临时车位的证，续好后能用多久？",
+          "source": "policy-09",
+          "require": [
+            "(?<!\\d)(14|十四)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(180|一百八十)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D10-continuation",
+      "topic": "访客登记",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "访客登记找哪个前台？",
+          "source": "policy-10",
+          "require": [
+            "丁香前台"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "到前台核验的时候要报哪个号码？",
+          "source": "policy-10",
+          "require": [
+            "来访预约号"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D10-speaker",
+      "topic": "访客登记",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "访客登记按来访目的允许停留多久？",
+          "source": "policy-10",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(7|七)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。病休结束，销假需由哪个岗确认？",
+          "source": "policy-15",
+          "require": [
+            "琉璃考勤岗"
+          ],
+          "forbid": [
+            "丁香前台",
+            "来访预约号"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "实际是来开会议，能停留多少小时？",
+          "source": "policy-10",
+          "require": [
+            "(?<!\\d)(7|七)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "回来销假时要交哪份证明？",
+          "source": "policy-15",
+          "require": [
+            "复岗证明"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D10-topic",
+      "topic": "访客登记",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "来面试的访客最长逗留多久？",
+          "source": "policy-10",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "现在改问工牌补办，挂失后须携带的材料名称是什么？",
+          "source": "policy-01",
+          "require": [
+            "工牌挂失单"
+          ],
+          "forbid": [
+            "丁香前台",
+            "来访预约号"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D10-followup",
+      "topic": "访客登记",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对访客登记的两个细节：访客登记找哪个前台，并请说明面试这档的标准。",
+          "source": "policy-10",
+          "require": [
+            "丁香前台",
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "实际是来开会议，能停留多少小时？",
+          "source": "policy-10",
+          "require": [
+            "(?<!\\d)(7|七)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D11-continuation",
+      "topic": "快递寄件",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "公司外寄快递交给哪个收发室？",
+          "source": "policy-11",
+          "require": [
+            "山茶收发室"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "填写面单时需要哪个内部编码？",
+          "source": "policy-11",
+          "require": [
+            "寄件成本码"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D11-speaker",
+      "topic": "快递寄件",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "公司寄快递按运送区域的补贴上限是多少？",
+          "source": "policy-11",
+          "require": [
+            "(?<!\\d)(18|十八)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(43|四十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。新配储物柜钥匙在哪个台领？",
+          "source": "policy-16",
+          "require": [
+            "槐花钥匙台"
+          ],
+          "forbid": [
+            "山茶收发室",
+            "寄件成本码"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "这票是异地件，最高补多少？",
+          "source": "policy-11",
+          "require": [
+            "(?<!\\d)(43|四十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(18|十八)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "领取备用钥匙时还要出示哪张卡？",
+          "source": "policy-16",
+          "require": [
+            "柜门编号卡"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D11-topic",
+      "topic": "快递寄件",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "同城寄快递的金额上限是几元？",
+          "source": "policy-11",
+          "require": [
+            "(?<!\\d)(18|十八)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "换个话题，调阅档案时需要申请人带什么授权材料？",
+          "source": "policy-02",
+          "require": [
+            "调阅授权书"
+          ],
+          "forbid": [
+            "山茶收发室",
+            "寄件成本码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D11-followup",
+      "topic": "快递寄件",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我外寄一个快递，最多补多少？",
+          "clarify": "区域|同城|异地|地区",
+          "forbid": [
+            "(?<!\\d)(18|十八)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(43|四十三)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "这票是异地件，最高补多少？",
+          "source": "policy-11",
+          "require": [
+            "(?<!\\d)(43|四十三)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(18|十八)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D12-continuation",
+      "topic": "工服申领",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "新工服在哪个点测量尺码？",
+          "source": "policy-12",
+          "require": [
+            "云杉量体点"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "领取时要带的尺寸凭证叫什么？",
+          "source": "policy-12",
+          "require": [
+            "工服尺码卡"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D12-speaker",
+      "topic": "工服申领",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "员工工服按季节每人能领几件？",
+          "source": "policy-12",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?件",
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?件"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。遗失工牌要去哪个窗口补办？",
+          "source": "policy-01",
+          "require": [
+            "紫藤窗口"
+          ],
+          "forbid": [
+            "云杉量体点",
+            "工服尺码卡"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "补充一下，是冬季那套，可以领几件？",
+          "source": "policy-12",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?件"
+          ],
+          "forbid": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?件"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "到了之后要带哪张单子？",
+          "source": "policy-01",
+          "require": [
+            "工牌挂失单"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D12-topic",
+      "topic": "工服申领",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "夏季工服每人可以领几件？",
+          "source": "policy-12",
+          "require": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?件"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "另问合同用印，送审时要求的合同附件是哪一页？",
+          "source": "policy-03",
+          "require": [
+            "合同定稿页"
+          ],
+          "forbid": [
+            "云杉量体点",
+            "工服尺码卡"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D12-followup",
+      "topic": "工服申领",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对工服申领的两个细节：新工服在哪个点测量尺码，并请说明夏季这档的标准。",
+          "source": "policy-12",
+          "require": [
+            "云杉量体点",
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?件"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "补充一下，是冬季那套，可以领几件？",
+          "source": "policy-12",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?件"
+          ],
+          "forbid": [
+            "(?<!\\d)(3|三)(?!\\d)\\s*(个\\s*)?件"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D13-continuation",
+      "topic": "会议室预订",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "大会议室的预订冲突找哪个台处理？",
+          "source": "policy-13",
+          "require": [
+            "石榴会务台"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "签到时要提供哪个预订凭据编号？",
+          "source": "policy-13",
+          "require": [
+            "会议确认号"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D13-speaker",
+      "topic": "会议室预订",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "会议室预订按会议规模须提前多久？",
+          "source": "policy-13",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。调阅员工档案由哪个岗受理？",
+          "source": "policy-02",
+          "require": [
+            "蓝松档案岗"
+          ],
+          "forbid": [
+            "石榴会务台",
+            "会议确认号"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "改成大型会议后，至少提前几小时订？",
+          "source": "policy-13",
+          "require": [
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "对方手上必须收哪份授权文件？",
+          "source": "policy-02",
+          "require": [
+            "调阅授权书"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D13-topic",
+      "topic": "会议室预订",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "预订小型会议室要提前多长时间？",
+          "source": "policy-13",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "还有个独立的问题，差旅住宿报销除发票，还要哪张清单？",
+          "source": "policy-04",
+          "require": [
+            "住宿结算清单"
+          ],
+          "forbid": [
+            "石榴会务台",
+            "会议确认号"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D13-followup",
+      "topic": "会议室预订",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我要订会议室，自己至少要提前多久？",
+          "clarify": "规模|大型|小型|人数",
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?小时",
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "改成大型会议后，至少提前几小时订？",
+          "source": "policy-13",
+          "require": [
+            "(?<!\\d)(12|十二)(?!\\d)\\s*(个\\s*)?小时"
+          ],
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?小时"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D14-continuation",
+      "topic": "图书借阅",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "员工借图书要到哪个柜取？",
+          "source": "policy-14",
+          "require": [
+            "栀子书柜"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "还书时要填哪种签？",
+          "source": "policy-14",
+          "require": [
+            "图书归还签"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D14-speaker",
+      "topic": "图书借阅",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "员工图书按书种分别能借多久？",
+          "source": "policy-14",
+          "require": [
+            "(?<!\\d)(5|五)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(21|二十一)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。合同用印前谁来复核？",
+          "source": "policy-03",
+          "require": [
+            "银杏复核岗"
+          ],
+          "forbid": [
+            "栀子书柜",
+            "图书归还签"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我借的是普通书，期限多久？",
+          "source": "policy-14",
+          "require": [
+            "(?<!\\d)(21|二十一)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(5|五)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "送审时必须附哪一页？",
+          "source": "policy-03",
+          "require": [
+            "合同定稿页"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D14-topic",
+      "topic": "图书借阅",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "借的是工具书，图书借阅期规定几天？",
+          "source": "policy-14",
+          "require": [
+            "(?<!\\d)(5|五)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "还有培训报名需要什么推荐材料？",
+          "source": "policy-05",
+          "require": [
+            "主管推荐函"
+          ],
+          "forbid": [
+            "栀子书柜",
+            "图书归还签"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D14-followup",
+      "topic": "图书借阅",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对图书借阅的两个细节：员工借图书要到哪个柜取，并请说明工具书这档的标准。",
+          "source": "policy-14",
+          "require": [
+            "栀子书柜",
+            "(?<!\\d)(5|五)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "我借的是普通书，期限多久？",
+          "source": "policy-14",
+          "require": [
+            "(?<!\\d)(21|二十一)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(5|五)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D15-continuation",
+      "topic": "病假销假",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "病休结束，销假需由哪个岗确认？",
+          "source": "policy-15",
+          "require": [
+            "琉璃考勤岗"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "回来销假时要交哪份证明？",
+          "source": "policy-15",
+          "require": [
+            "复岗证明"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D15-speaker",
+      "topic": "病假销假",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "病假销假按假条来源各有多久补录？",
+          "source": "policy-15",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。出差的房费票据送到哪个柜台？",
+          "source": "policy-04",
+          "require": [
+            "海棠报销台"
+          ],
+          "forbid": [
+            "琉璃考勤岗",
+            "复岗证明"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我的假条来自外院，最迟几天内补录？",
+          "source": "policy-15",
+          "require": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "除发票外还得交哪张清单？",
+          "source": "policy-04",
+          "require": [
+            "住宿结算清单"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D15-topic",
+      "topic": "病假销假",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "校医室开的病假条销假补录期多少天？",
+          "source": "policy-15",
+          "require": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "再问班车，已经约好座，上车如何出示凭证？",
+          "source": "policy-06",
+          "require": [
+            "班车乘车码"
+          ],
+          "forbid": [
+            "琉璃考勤岗",
+            "复岗证明"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D15-followup",
+      "topic": "病假销假",
+      "group": "followup",
+      "subtype": "supply-missing-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要补录病假销假，给我几天的期限？",
+          "clarify": "来源|校医|外院|出具",
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天",
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我的假条来自外院，最迟几天内补录？",
+          "source": "policy-15",
+          "require": [
+            "(?<!\\d)(6|六)(?!\\d)\\s*(个\\s*)?天"
+          ],
+          "forbid": [
+            "(?<!\\d)(2|二)(?!\\d)\\s*(个\\s*)?天"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D16-continuation",
+      "topic": "储物柜使用",
+      "group": "continuation",
+      "subtype": "same-actor-elliptical",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "新配储物柜钥匙在哪个台领？",
+          "source": "policy-16",
+          "require": [
+            "槐花钥匙台"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "领取备用钥匙时还要出示哪张卡？",
+          "source": "policy-16",
+          "require": [
+            "柜门编号卡"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D16-speaker",
+      "topic": "储物柜使用",
+      "group": "speaker",
+      "subtype": "separate-dm-explicit",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "储物柜按柜型的钥匙押金各是多少？",
+          "source": "policy-16",
+          "require": [
+            "(?<!\\d)(28|二十八)(?!\\d)\\s*(个\\s*)?元",
+            "(?<!\\d)(51|五十一)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-b",
+          "question": "我另有问题。职工报名培训从哪个站点提交？",
+          "source": "policy-05",
+          "require": [
+            "木棉学习站"
+          ],
+          "forbid": [
+            "槐花钥匙台",
+            "柜门编号卡"
+          ]
+        },
+        {
+          "actor": "employee-a",
+          "question": "我使用长柜，押金要交多少？",
+          "source": "policy-16",
+          "require": [
+            "(?<!\\d)(51|五十一)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(28|二十八)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        },
+        {
+          "actor": "employee-b",
+          "question": "提交时要上传谁出具的哪种函？",
+          "source": "policy-05",
+          "require": [
+            "主管推荐函"
+          ],
+          "forbid": []
+        }
+      ]
+    },
+    {
+      "id": "D16-topic",
+      "topic": "储物柜使用",
+      "group": "topic",
+      "subtype": "same-actor-explicit-switch",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "短柜的储物柜钥匙押金交几元？",
+          "source": "policy-16",
+          "require": [
+            "(?<!\\d)(28|二十八)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "这件事办妥了。餐费补贴报账还要哪张流水？",
+          "source": "policy-07",
+          "require": [
+            "就餐流水单"
+          ],
+          "forbid": [
+            "槐花钥匙台",
+            "柜门编号卡"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D16-followup",
+      "topic": "储物柜使用",
+      "group": "followup",
+      "subtype": "correct-previous-condition",
+      "turns": [
+        {
+          "actor": "employee-a",
+          "question": "我需要核对储物柜使用的两个细节：新配储物柜钥匙在哪个台领，并请说明短柜这档的标准。",
+          "source": "policy-16",
+          "require": [
+            "槐花钥匙台",
+            "(?<!\\d)(28|二十八)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": []
+        },
+        {
+          "actor": "employee-a",
+          "question": "我使用长柜，押金要交多少？",
+          "source": "policy-16",
+          "require": [
+            "(?<!\\d)(51|五十一)(?!\\d)\\s*(个\\s*)?元"
+          ],
+          "forbid": [
+            "(?<!\\d)(28|二十八)(?!\\d)\\s*(个\\s*)?元"
+          ]
+        }
+      ]
+    }
+  ],
+  "transport": "isolated one-to-one WeCom DMs; distinct destinations and disjoint histories"
+}

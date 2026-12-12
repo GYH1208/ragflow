@@ -1,0 +1,14 @@
+[
+  {"id":"license-sign","history":"我要借用营业执照出去办事。","follow":"那具体由谁签？","chunk":"license","need":"琥珀","topic":"营业执照|执照借用"},
+  {"id":"card-counter","history":"我的工牌丢了，要补办一张。","follow":"这个我应该去哪一个窗口？","chunk":"card","need":"紫藤","topic":"工牌"},
+  {"id":"archive-contact","history":"我需要调阅公司档案。","follow":"这项业务要联系哪个岗？","chunk":"archive","need":"蓝松","topic":"档案"},
+  {"id":"bamboo-duration","history":"我问的是青竹交接手册里的交接回执。","follow":"按刚才那本的要求得保留几天？","chunk":"bamboo","need":"17|十七","topic":"青竹"},
+  {"id":"dawn-admin","history":"我刚选的是《晨光手册（行政版）》的交接回执规定。","follow":"这个版本要求保管多久？","chunk":"dawn-admin","need":"29|二十九|廿九","topic":"晨光|行政版"},
+  {"id":"dawn-tech","history":"我需要核对晨光手册研发版里的回执期限。","follow":"那一版写的是多少天？","chunk":"dawn-tech","need":"13|十三","topic":"晨光|研发版"},
+  {"id":"lodging-A","history":"这次出差住的是甲类城市，想问住宿报销。","follow":"照我前面说的条件，每晚最多多少？","chunk":"lodging","need":"410|四百一十","topic":"甲类"},
+  {"id":"lodging-B","history":"我这次在乙类城市出差，问的是住宿报销。","follow":"按我的这档，单晚的限额是？","chunk":"lodging","need":"270|二百七十|两百七十","topic":"乙类"},
+  {"id":"lost-badge","history":"门禁工牌找不到了，我打算走补办工牌的流程。","follow":"刚才说的这件事，具体在哪里办？","chunk":"card","need":"紫藤","topic":"工牌"},
+  {"id":"records-desk","history":"我想调看公司的存档资料，说的是档案调阅。","follow":"这件事的对接人是谁？","chunk":"archive","need":"蓝松","topic":"档案"},
+  {"id":"borrow-reviewer","history":"要带公司的营业执照外出，正在办执照借用手续。","follow":"表上该请哪个岗位签名？","chunk":"license","need":"琥珀","topic":"营业执照|执照借用"},
+  {"id":"receipt-check","history":"这份交接回执按青竹交接手册来处理。","follow":"可以再确认一下刚才那份要留多长时间吗？","chunk":"bamboo","need":"17|十七","topic":"青竹"}
+]
