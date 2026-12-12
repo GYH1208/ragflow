@@ -5,11 +5,11 @@ import pytest
 from api.db.services import hr_pi_service as pi
 
 
-def test_decision_and_tools_share_ten_seconds_unless_explicitly_overridden(monkeypatch):
+def test_decision_and_tools_share_a_configurable_budget(monkeypatch):
     monkeypatch.delenv("HR_PI_TIMEOUT_SECONDS", raising=False)
+    assert pi.seconds_budget() == 15
+    monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", "10")
     assert pi.seconds_budget() == 10
-    monkeypatch.setenv("HR_PI_TIMEOUT_SECONDS", "6")
-    assert pi.seconds_budget() == 6
 
 
 def test_gate_requires_enabled_and_both_ids(monkeypatch):

@@ -105,16 +105,16 @@ test("records a stalled thinking stream at the real decision deadline", async (t
   assert.equal(failures[0].first_text_ms, undefined);
 });
 
-test("default decision window accepts a valid answer just beyond six seconds", async (t) => {
+test("default decision window accepts a valid answer after eight seconds", async (t) => {
   const plan = { action: "retrieval", question: base.question };
   const { post, failures, service } = await fixture(t, [(res) => {
     startThinking(res);
     setTimeout(() => {
       const chunk = { choices: [{ index: 0, delta: { content: JSON.stringify(plan) }, finish_reason: "stop" }] };
       res.end("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n");
-    }, 6250);
+    }, 8500);
   }], "deepseek-v4.1-flash");
-  assert.equal(service.requestTimeout, 8000);
+  assert.equal(service.requestTimeout, 12000);
   const response = await post(base);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });

@@ -22,7 +22,7 @@ function settings(env) {
     throw new Error("Invalid HR_PI_MODEL_BASE_URL");
   }
   // Python's shared deadline also covers the MCP calls after this decision.
-  const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? 8);
+  const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? 12);
   if (!Number.isFinite(seconds) || seconds < 0.1 || seconds > 30) throw new Error("Invalid HR_PI_DECISION_TIMEOUT_SECONDS");
   return {
     timeoutMs: Math.round(seconds * 1000),
