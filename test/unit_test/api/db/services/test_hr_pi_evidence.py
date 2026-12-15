@@ -86,6 +86,56 @@ async def test_pi_can_accept_a_low_scoring_source_without_an_extra_mcp_call():
     review.assert_awaited_once()
 
 
+async def test_insufficient_expansion_retries_the_standalone_question_and_requires_fresh_support():
+    call = AsyncMock(side_effect=[
+        {"chunks": [chunk("adjacent", "出差期间的交通补贴。")]},
+        {"chunks": [chunk("private", dataset_id="other"), chunk("policy", "跨月变更要重提申请。")]},
+    ])
+    review = AsyncMock(side_effect=[{"action": "insufficient"}, USE])
+    result = await run(call, review, query=QUESTION + ",交通补贴")
+    assert [row["chunk_id"] for row in result.chunks] == ["policy"]
+    assert [args.args[1]["question"] for args in call.await_args_list] == [QUESTION + ",交通补贴", QUESTION]
+    assert call.await_args.args[1]["document_ids"] == ["d"]
+    assert review.await_args.args[1] == ["跨月变更要重提申请。", "出差期间的交通补贴。"]
+    assert review.await_args.args[-1] == 1
+
+
+async def test_unsuccessful_standalone_retry_stops_within_the_original_budget():
+    call = AsyncMock(return_value={"chunks": [chunk(text="只提到交通补贴。")]})
+    result = await run(call, AsyncMock(return_value={"action": "insufficient"}), query=QUESTION + ",交通补贴")
+    assert not result.chunks and "不足" in result.answer
+    assert call.await_count == 3
+    assert "rerank_id" not in call.await_args.args[1]
+
+
+async def test_missing_filename_can_suggest_scoped_titles_without_claiming_a_match_or_sending_a_file():
+    call = AsyncMock(side_effect=[
+        {"documents": [], "total_matches": 0},
+        {"chunks": [
+            chunk("outside", document_id="other", document_keyword="无权查看.doc"),
+            chunk("disabled", available=False, document_keyword="停用.doc"),
+            chunk("one", document_keyword="出差管理办法.pdf"),
+            chunk("two", document_keyword="出差管理办法.pdf"),
+        ]},
+    ])
+    plan = dict(PLAN, action="search_documents", filename="出差申请资料")
+    result = await run(call, AsyncMock(), plan=plan)
+    assert [c.args[0] for c in call.await_args_list] == ["search_documents", "ragflow_retrieval"]
+    assert call.await_args.args[1]["document_ids"] == ["d"]
+    assert call.await_args.args[1]["dataset_ids"] == ["k"]
+    assert "确认" in result.answer and result.answer.count("出差管理办法.pdf") == 1
+    assert "无权" not in result.answer and "停用" not in result.answer
+    assert not result.chunks and not result.document and not result.image
+
+
+async def test_truncated_file_listing_never_uses_semantic_results_as_an_exact_match():
+    call = AsyncMock(return_value={"documents": [], "query_info": {"scan_truncated": True}})
+    plan = dict(PLAN, action="search_documents", filename="差旅手册")
+    result = await run(call, AsyncMock(), plan=plan)
+    assert result.answer and not result.document
+    call.assert_awaited_once()
+
+
 async def test_first_page_review_does_not_remove_complementary_conditions():
     call = AsyncMock(return_value={"chunks": [chunk("date", "跨月时限为次日。"), chunk("process", "出差申请需重新提交。")]})
     review = AsyncMock(return_value={"action": "supported", "indices": [1]})

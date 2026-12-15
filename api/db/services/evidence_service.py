@@ -4,6 +4,7 @@ import asyncio
 import logging
 from timeit import default_timer as timer
 
+from api.db.services import hr_pi_service
 from api.db.services.dialog_service import get_rerank_model
 from api.db.services.evidence_rerank_executor import EvidenceRerankLease
 from rag.nlp.evidence import (
@@ -49,7 +50,9 @@ class EvidenceService:
         config: EvidenceConfig | None = None,
     ) -> EvidenceResolution:
         started_at = timer()
-        config = config or EvidenceConfig()
+        if config is None:
+            # The WeCom text has already been acknowledged. Allow a cold image rerank to finish.
+            config = EvidenceConfig(timeout_seconds=1.5) if hr_pi_service.enabled(dialog) else EvidenceConfig()
         deadline = started_at + config.timeout_seconds
         rerank_lease = None
         try:

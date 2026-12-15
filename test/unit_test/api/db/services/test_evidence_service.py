@@ -76,6 +76,29 @@ async def test_service_uses_only_reranker_and_preserves_reference_order(
 
 
 @pytest.mark.asyncio
+async def test_pi_post_text_rerank_can_finish_after_the_normal_cutoff(monkeypatch):
+    monkeypatch.setenv("HR_PI_ENABLED", "1")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "tenant")
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "hr")
+    dialog = SimpleNamespace(id="hr", tenant_id="tenant", similarity_threshold=0.2)
+    monkeypatch.setattr(evidence_service, "get_rerank_model", lambda dialog: Mock())
+
+    async def delayed_resolution(**kwargs):
+        await asyncio.sleep(1.0)
+        return EvidenceResolution(["c1"], [], [], "resolved", 1000)
+
+    monkeypatch.setattr(evidence_service, "resolve_evidence", delayed_resolution)
+    resolve = evidence_service.EvidenceService.resolve_for_dialog
+    result, override, other = await asyncio.gather(
+        resolve(dialog, "问题", "回答[ID:0]", [_chunk()]),
+        resolve(dialog, "问题", "回答[ID:0]", [_chunk()], EvidenceConfig(timeout_seconds=0.01)),
+        resolve(SimpleNamespace(id="other", tenant_id="tenant", similarity_threshold=0.2), "问题", "回答[ID:0]", [_chunk()]),
+    )
+    assert result.used_chunk_ids == ["c1"]
+    assert override.reason == other.reason == "rerank_timeout"
+
+
+@pytest.mark.asyncio
 async def test_service_timeout_is_fail_closed_and_closes_reranker(monkeypatch):
     reranker = Mock()
     reranker.close = Mock()

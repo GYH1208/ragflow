@@ -134,10 +134,16 @@ def _merge_evidence(new, previous):
     return list(unique.values())
 
 
-async def _find_document(call, filename, kb_ids, doc_ids):
+async def _find_document(call, filename, kb_ids, doc_ids, *, suggest_titles=None):
     found = await call("search_documents", {"query": filename, "dataset_ids": kb_ids, "limit": 20})
     docs = [d for d in found["documents"] if d["dataset_id"] in kb_ids and (doc_ids is None or d["document_id"] in doc_ids)]
     truncated = found.get("query_info", {}).get("scan_truncated") or found.get("total_matches", len(docs)) > len(found["documents"])
+    if not truncated and not found["documents"] and suggest_titles:
+        # A description can match the contents even when it isn't the title. Never bind a guessed document.
+        rows = await suggest_titles(doc_ids, filename)
+        names = list(dict.fromkeys(row["docnm_kwd"] for row in rows if row["docnm_kwd"]))[:3]
+        if names:
+            return None, "未找到同名文件。请确认是否要查" + "、".join(f"《{name}》" for name in names) + "？"
     if len(docs) != 1 or truncated:
         return None, "找到多份可能的文件，请补充完整文件名或知识库名称。" if docs else "未找到这份文件，请确认文件名。"
     return docs[0], ""
@@ -170,6 +176,10 @@ async def _review_retrieval(question, chunks, attempted, *, review, exact_match,
             if not isinstance(query, str) or len(query) > 256 or not _query_key(query) or _query_key(query) in {_query_key(q) for q in attempted}:
                 return missing
             new = await retry(query.strip())
+            remaining -= 1
+        elif action == "insufficient" and remaining and not supplemented and _query_key(question) not in {_query_key(q) for q in attempted}:
+            # Expanded keywords may have pulled the first page off topic. Recheck the original question in scope.
+            new = await retry(question)
             remaining -= 1
         elif action == "insufficient" and supplemented and remaining == 1 and unranked:
             # A reranker can suppress a relevant clause. Try the standalone question once without it.
@@ -297,7 +307,7 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
     if source and not filename:
         doc = {"dataset_id": source["dataset_id"], "document_id": source["document_id"], "name": source.get("document_name", "")}
     elif filename:
-        doc, error = await _find_document(call, filename, kb_ids, doc_ids)
+        doc, error = await _find_document(call, filename, kb_ids, doc_ids, suggest_titles=retrieve if action == "search_documents" else None)
         if not doc:
             return ToolResult(answer=error)
     else:
