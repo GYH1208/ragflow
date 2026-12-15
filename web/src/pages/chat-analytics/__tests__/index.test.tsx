@@ -64,6 +64,10 @@ const mcpFixture = {
   available: true as const,
   total_count: 231,
   categories: { retrieval: 152, content: 69, other: 10 },
+  sources: [
+    { port: 9396, total_count: 180 },
+    { port: 9382, total_count: 51 },
+  ],
   tools: [
     { name: 'search_documents', count: 79 },
     { name: 'ragflow_retrieval', count: 73 },
@@ -120,6 +124,10 @@ it('shows real cumulative MCP statistics in a separate tab and refreshes them', 
   expect(screen.getByText('231')).toBeInTheDocument();
   expect(screen.getByText('152')).toBeInTheDocument();
   expect(screen.getByText(/累计统计/)).toBeInTheDocument();
+  expect(
+    screen.getByText('9396 · WorkBuddy 员工 MCP · 180 次'),
+  ).toBeInTheDocument();
+  expect(screen.getByText('9382 · API Key MCP · 51 次')).toBeInTheDocument();
   expect(screen.getByText('search_documents')).toBeInTheDocument();
   expect(screen.getByText('34.2%')).toBeInTheDocument();
   expect(screen.queryByTestId('trend-chart')).not.toBeInTheDocument();
@@ -154,6 +162,10 @@ it('shows a real zero-data state', async () => {
       ...mcpFixture,
       total_count: 0,
       categories: { retrieval: 0, content: 0, other: 0 },
+      sources: mcpFixture.sources.map((source) => ({
+        ...source,
+        total_count: 0,
+      })),
       tools: mcpFixture.tools.map((tool) => ({ ...tool, count: 0 })),
     },
     loading: false,

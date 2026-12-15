@@ -25,5 +25,6 @@ export type McpAnalyticsResponse =
       total_count: number;
       categories: { retrieval: number; content: number; other: number };
       tools: Array<{ name: string; count: number }>;
+      sources?: Array<{ port: number | null; total_count: number }>;
       updated_at: string;
     };

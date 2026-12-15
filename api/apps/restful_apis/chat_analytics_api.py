@@ -76,7 +76,7 @@ async def chat_analytics():
 @manager.route("/mcp-analytics", methods=["GET"])  # noqa: F821
 @login_required
 async def mcp_analytics():
-    # These counters cover the whole MCP process, rather than the user's tenant.
+    # These counters are shared across tenants.
     if not getattr(current_user, "is_superuser", False):
         return get_json_result(data={"authorized": False})
     result = await to_thread(MCPAnalyticsService.dashboard)

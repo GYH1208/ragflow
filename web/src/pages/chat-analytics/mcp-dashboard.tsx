@@ -20,6 +20,11 @@ const toolColors: Record<string, string> = {
   get_document_chunks: 'bg-emerald-500',
 };
 
+const sourceLabels: Record<number, string> = {
+  9396: 'WorkBuddy 员工 MCP',
+  9382: 'API Key MCP',
+};
+
 export function McpDashboard() {
   const { data, loading, error, refetch } = useMcpAnalytics();
 
@@ -106,11 +111,24 @@ export function McpDashboard() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-medium text-text-primary">
-            员工 MCP 调用概览
+            MCP 调用概览
           </h2>
           <p className="mt-1 text-sm text-text-secondary">
-            累计统计 · WorkBuddy 员工 MCP · 每 30 秒自动刷新
+            累计统计 · 每 30 秒自动刷新
           </p>
+          {data.sources && (
+            <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-text-secondary">
+              {data.sources.map(({ port, total_count }) => (
+                <li key={port ?? 'configured'}>
+                  {port === null
+                    ? '已配置的 MCP 入口'
+                    : `${port} · ${sourceLabels[port] ?? 'MCP'}`}
+                  {' · '}
+                  {total_count.toLocaleString()} 次
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <Button
           type="button"
@@ -209,11 +227,11 @@ export function McpDashboard() {
         )}
         <footer className="flex flex-col gap-2 border-t-0.5 border-border-button px-5 py-4 text-xs leading-relaxed text-text-secondary">
           <p>
-            数据保存时间：
-            <time dateTime={data.updated_at}>{formattedTime}</time>（北京时间）
+            最近保存于 <time dateTime={data.updated_at}>{formattedTime}</time>
+            （北京时间）
           </p>
           <p>
-            自计数功能启用后累计，包含进入执行后失败的调用；不含初始化、工具发现及执行前被拒绝的请求。一次提问可触发多次工具调用。
+            各入口自启用计数后累计，包含进入执行后失败的调用，不含初始化、工具发现及执行前被拒绝的请求。一次提问可触发多次工具调用。
           </p>
         </footer>
       </Card>

@@ -6,14 +6,52 @@ import pytest
 
 
 @pytest.fixture
-def service(monkeypatch, tmp_path):
+def analytics_module():
     path = Path(__file__).resolve().parents[5] / "api/db/services/mcp_analytics_service.py"
     spec = importlib.util.spec_from_file_location("mcp_analytics_unit", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def service(analytics_module, monkeypatch, tmp_path):
     counters = tmp_path / "counts.json"
     monkeypatch.setenv("RAGFLOW_MCP_ANALYTICS_COUNTS_FILE", str(counters))
-    return module.MCPAnalyticsService, counters
+    return analytics_module.MCPAnalyticsService, counters
+
+
+def test_aggregates_both_default_instances(analytics_module, monkeypatch, tmp_path):
+    monkeypatch.delenv("RAGFLOW_MCP_ANALYTICS_COUNTS_FILE", raising=False)
+    monkeypatch.setattr(analytics_module, "COUNTS_DIRECTORY", tmp_path)
+    (tmp_path / "mcp-tool-counts-9396.json").write_text('{"ragflow_retrieval": 4, "get_document_chunks": 2}')
+    (tmp_path / "mcp-tool-counts-9382.json").write_text('{"ragflow_retrieval": 3, "future_tool": 1}')
+
+    result = analytics_module.MCPAnalyticsService.dashboard()
+
+    assert result["available"] is True
+    assert result["total_count"] == 10
+    assert result["categories"] == {"retrieval": 7, "content": 2, "other": 1}
+    assert result["sources"] == [{"port": 9396, "total_count": 6}, {"port": 9382, "total_count": 4}]
+    assert result["tools"][:3] == [
+        {"name": "ragflow_retrieval", "count": 7},
+        {"name": "get_document_chunks", "count": 2},
+        {"name": "future_tool", "count": 1},
+    ]
+
+
+def test_supports_employee_only_deployments_and_rejects_corrupt_counts(analytics_module, monkeypatch, tmp_path):
+    monkeypatch.delenv("RAGFLOW_MCP_ANALYTICS_COUNTS_FILE", raising=False)
+    monkeypatch.setattr(analytics_module, "COUNTS_DIRECTORY", tmp_path)
+    (tmp_path / "mcp-tool-counts-9396.json").write_text('{"ragflow_retrieval": 4}')
+    reader = analytics_module.MCPAnalyticsService
+
+    result = reader.dashboard()
+    assert result["total_count"] == 4
+    assert result["sources"] == [{"port": 9396, "total_count": 4}]
+
+    (tmp_path / "mcp-tool-counts-9382.json").write_text('{"ragflow_retrieval": -1}')
+    assert reader.dashboard() == {"available": False}
 
 
 def test_aggregates_real_counters_and_preserves_unknown_tools(service):
