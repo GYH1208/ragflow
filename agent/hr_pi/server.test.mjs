@@ -100,20 +100,62 @@ test("review can select a late result from the additional page", async (t) => {
   assert.deepEqual(await (await post({ ...base, review })).json(), { ...use, turn_id: base.turn_id });
 });
 
+test("never retries out-of-scope evidence indices", async (t) => {
+  const review = { evidence: ["差旅条款"], attempted: [base.question], remaining: 1 };
+  const { calls, post } = await fixture(t, [
+    { action: "supported", indices: [-1] }, { action: "supported", indices: [0] },
+  ]);
+  assert.equal((await post({ ...base, review })).status, 502);
+  assert.equal(calls.length, 1);
+});
+
 function startThinking(res) {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const delta = { role: "assistant", reasoning_content: "private reasoning" };
   res.write("data: " + JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null }] }) + "\n\n");
 }
 
+function exhaustReasoning(res) {
+  startThinking(res);
+  const usage = { prompt_tokens: 64, completion_tokens: 768, completion_tokens_details: { reasoning_tokens: 768 } };
+  const end = { choices: [{ index: 0, delta: {}, finish_reason: "length" }], usage };
+  res.end("data: " + JSON.stringify(end) + "\n\ndata: [DONE]\n\n");
+}
+
+test("recovers once from truncated thinking with no additional thinking or leaked output", async (t) => {
+  const plan = { action: "retrieval", question: base.question };
+  const { calls, post, failures } = await fixture(t, [exhaustReasoning, plan], "deepseek-v4.1-flash");
+  const response = await post(base);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { ...plan, turn_id: base.turn_id });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].body.thinking, undefined);
+  assert.deepEqual(calls[1].body.thinking, { type: "disabled" });
+  assert.deepEqual(calls[1].body.messages.at(-1), calls[0].body.messages.at(-1));
+  assert.doesNotMatch(JSON.stringify(calls[1].body.messages), /private reasoning/);
+  assert.deepEqual(failures.map((item) => item.event), ["hr_pi_decision_retry"]);
+});
+
+test("repairs malformed routes and reviews once and validates the replacement against the original turn", async (t) => {
+  const clarify = { action: "clarify", question: "出差城市是哪里？" };
+  const review = { evidence: ["住宿标准"], attempted: [base.question], remaining: 1 };
+  const { calls, post, failures } = await fixture(t, [
+    { action: "retrieval" }, clarify,
+    { action: "supported" }, { action: "supported", indices: [0] },
+    "private malformed review", { action: "supported", indices: [1] },
+    "private malformed plan", { action: "export_document_catalog", question: "导出" },
+  ], "deepseek-v4.1-flash");
+  assert.deepEqual(await (await post(base)).json(), { ...clarify, turn_id: base.turn_id });
+  assert.deepEqual(await (await post({ ...base, review })).json(), { action: "supported", indices: [0], turn_id: base.turn_id });
+  assert.equal((await post({ ...base, review })).status, 502);
+  assert.equal((await post(base)).status, 502);
+  assert.equal(calls.length, 8);
+  assert.doesNotMatch(JSON.stringify({ calls, failures }), /private malformed/);
+});
+
 test("distinguishes truncated thinking, rejected decisions and upstream failure without logging content", async (t) => {
   const { post, failures } = await fixture(t, [
-    (res) => {
-      startThinking(res);
-      const usage = { prompt_tokens: 64, completion_tokens: 768, completion_tokens_details: { reasoning_tokens: 768 } };
-      const end = { choices: [{ index: 0, delta: {}, finish_reason: "length" }], usage };
-      res.end("data: " + JSON.stringify(end) + "\n\ndata: [DONE]\n\n");
-    },
+    exhaustReasoning, exhaustReasoning,
     { action: "unavailable", question: "private output" },
     (res) => res.writeHead(429).end("private error detail"),
     { action: "retrieval", question: base.question },
@@ -125,8 +167,10 @@ test("distinguishes truncated thinking, rejected decisions and upstream failure 
     assert.deepEqual(await response.json(), { error });
   }
   assert.equal((await post(base)).status, 200);
-  assert.deepEqual(failures.map((f) => f.reason), ["token_limit", "invalid_model_decision", "provider_unavailable"]);
-  const [limit, invalid, unavailable] = failures;
+  assert.deepEqual(failures.map((f) => f.reason), ["token_limit", "token_limit", "invalid_model_decision", "provider_unavailable"]);
+  const [retry, limit, invalid, unavailable] = failures;
+  assert.equal(retry.event, "hr_pi_decision_retry");
+  assert.equal(limit.event, "hr_pi_decision_failed");
   assert.equal(limit.turn_id, turn_id);
   assert.equal(limit.provider_status, 200);
   assert.equal(limit.output_tokens, 768);
@@ -149,6 +193,22 @@ test("records a stalled thinking stream at the real decision deadline", async (t
   assert.ok(failures[0].elapsed_ms >= 450 && failures[0].elapsed_ms < 3000);
   assert.ok(failures[0].first_thinking_ms >= 0);
   assert.equal(failures[0].first_text_ms, undefined);
+});
+
+test("a repair shares the first attempt's deadline", async (t) => {
+  const { calls, post, failures } = await fixture(t, [
+    (res) => setTimeout(() => exhaustReasoning(res), 600),
+    (res) => {
+      startThinking(res);
+      const content = JSON.stringify({ action: "retrieval", question: base.question });
+      const finish = { choices: [{ index: 0, delta: { content }, finish_reason: "stop" }] };
+      const timer = setTimeout(() => res.end("data: " + JSON.stringify(finish) + "\n\ndata: [DONE]\n\n"), 700);
+      res.on("close", () => clearTimeout(timer));
+    },
+  ], "deepseek-v4.1-flash", "1");
+  assert.equal((await post(base)).status, 504);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(failures.map((f) => [f.attempt, f.reason]), [[1, "token_limit"], [2, "timeout"]]);
 });
 
 test("the default one-minute decision window accepts a reply past twelve seconds", async (t) => {
@@ -299,7 +359,7 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   assert.equal(JSON.parse(warnings.mock.calls[0].arguments[0]).reason, "client_closed");
 });
 
-test("only the evidence check disables DeepSeek V4.1 Flash thinking", async (t) => {
+test("on the first attempt only the evidence check disables DeepSeek V4.1 Flash thinking", async (t) => {
   const model = "deepseek-v4.1-flash";
   const plan = { action: "retrieval", question: base.question };
   const { calls, post } = await fixture(t, [plan, { action: "supported", indices: [0] }, plan], model);

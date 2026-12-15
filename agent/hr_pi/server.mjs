@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { Agent } from "@earendil-works/pi-agent-core";
 import { stream } from "@earendil-works/pi-ai/api/openai-completions";
-import { modelInput, parseDecision, systemPrompt, validTurn } from "./protocol.mjs";
+import { canRepairFormat, modelInput, parseDecision, systemPrompt, validTurn } from "./protocol.mjs";
 
 const bodyLimit = 65536;
 const maxDecisionSeconds = 60;
@@ -56,18 +56,24 @@ async function readTurn(req) {
   return { error: "invalid_turn", status: 400 };
 }
 
-async function decide(turn, config, signal) {
+async function decisionAttempt(turn, config, signal, repair) {
   const start = performance.now();
   const elapsed = () => Math.round(performance.now() - start);
   // Only record timings and counts. Provider errors and deltas may contain HR data.
-  const metrics = {};
+  const metrics = { stage: turn.review ? "review" : "route", attempt: repair ? 2 : 1 };
   if (/^[a-f0-9]{32}$/.test(turn.turn_id)) metrics.turn_id = turn.turn_id;
-  // Keep routing unchanged. The bounded excerpt check only needs a short selection or search request.
-  const turnModel = turn.review && config.model.id === "deepseek-v4.1-flash"
+  // A fresh, non-thinking attempt leaves the output budget available for the JSON.
+  const turnModel = (turn.review || repair) && config.model.id === "deepseek-v4.1-flash"
     ? { ...config.model, reasoning: true, compat: { ...config.model.compat, thinkingFormat: "deepseek" } }
     : config.model;
+  let prompt = systemPrompt(turn);
+  if (repair) {
+    prompt += turn.review
+      ? "\n只返回一条完整 JSON 决策。核对剩余次数和片段下标，无法确认时返回 {\"action\":\"insufficient\"}。"
+      : "\n只返回一条完整 JSON 决策。务必提供 action 和非空的 question，省略所有不必要的字段。";
+  }
   const agent = new Agent({
-    initialState: { model: turnModel, systemPrompt: systemPrompt(turn), tools: [], thinkingLevel: "off" },
+    initialState: { model: turnModel, systemPrompt: prompt, tools: [], thinkingLevel: "off" },
     streamFn: (model, context, options) => stream(model, context, {
       ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
       cacheRetention: "none", disableContinuation: true, timeoutMs: config.timeoutMs, maxRetries: 0,
@@ -84,7 +90,7 @@ async function decide(turn, config, signal) {
     if (type === "thinking_delta") metrics.first_thinking_ms ??= elapsed();
     if (type === "text_delta") metrics.first_text_ms ??= elapsed();
   });
-  const report = (reason) => console.warn(JSON.stringify({ event: "hr_pi_decision_failed", reason, elapsed_ms: elapsed(), ...metrics }));
+  const report = (reason, event = "hr_pi_decision_failed") => console.warn(JSON.stringify({ event, reason, elapsed_ms: elapsed(), ...metrics }));
   // A caller may close its process as soon as the request is cancelled.
   // Capture the timing before waiting for the provider stream to unwind.
   const abort = () => {
@@ -96,6 +102,7 @@ async function decide(turn, config, signal) {
     signal.throwIfAborted();
   }
   let failure = "provider_unavailable";
+  let retry = false;
   signal.addEventListener("abort", abort, { once: true });
   try {
     await agent.prompt(modelInput(turn));
@@ -106,15 +113,24 @@ async function decide(turn, config, signal) {
     if (Number.isSafeInteger(usage?.output)) metrics.output_tokens = usage.output;
     if (Number.isSafeInteger(usage?.reasoning)) metrics.reasoning_tokens = usage.reasoning;
     failure = message?.stopReason === "length" ? "token_limit" : "invalid_model_decision";
-    if (message?.stopReason !== "stop" || message.content.some((part) => part.type === "toolCall")) return null;
+    if (!message || message.content.some((part) => part.type === "toolCall")) return { decision: null };
     const raw = message.content.filter((part) => part.type === "text").map((part) => part.text).join("");
-    const decision = parseDecision(raw, turn);
+    const decision = message.stopReason === "stop" ? parseDecision(raw, turn) : null;
     if (decision) failure = null;
-    return decision;
+    else if (!repair) retry = message.stopReason === "length" || (message.stopReason === "stop" && canRepairFormat(raw, turn));
+    return { decision, retry };
   } finally {
     signal.removeEventListener("abort", abort);
-    if (failure && !signal.aborted) report(failure);
+    if (failure && !signal.aborted) report(failure, retry ? "hr_pi_decision_retry" : "hr_pi_decision_failed");
   }
+}
+
+async function decide(turn, config, signal) {
+  const first = await decisionAttempt(turn, config, signal, false);
+  if (!first.retry) return first.decision;
+  // Reuse the original deadline and verified input. Never replay provider text or issue a tool call here.
+  signal.throwIfAborted();
+  return (await decisionAttempt(turn, config, signal, true)).decision;
 }
 
 export function createTurnServer(env) {

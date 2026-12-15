@@ -67,6 +67,22 @@ export function parseDecision(raw, turn) {
   return { turn_id: turn.turn_id, ...plan };
 }
 
+// Retry syntax and missing fields, never a rejected tool, source, or export binding.
+export function canRepairFormat(raw, turn) {
+  let plan;
+  try { plan = JSON.parse(raw); } catch { return true; }
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return true;
+  if (turn.review) {
+    const check = reviewActions.get(plan.action);
+    if (plan.action && (!check || check(plan))) return false;
+    if ("indices" in plan && (!Array.isArray(plan.indices) ||
+      plan.indices.some((i) => !Number.isInteger(i) || i < 0 || i >= turn.review.evidence.length))) return false;
+    return Object.keys(plan).every((key) => ["action", "indices", "query"].includes(key));
+  }
+  return (!plan.action || ["retrieval", "clarify"].includes(plan.action)) &&
+    Object.keys(plan).every((key) => ["action", "question", "keywords"].includes(key));
+}
+
 export function modelInput(turn) {
   if (turn.review) return JSON.stringify({ question: turn.question, ...turn.review });
   const context = {
