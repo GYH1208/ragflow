@@ -387,7 +387,7 @@ class ConversationService(CommonService):
     @classmethod
     @DB.connection_context()
     def claim_channel_turn(cls, conversation_id, message, attempt):
-        """Enqueue once, grant the oldest live claim for each sender, and snapshot its prefix."""
+        """Return the owned turn when waiting, including the eligible prefix only once granted."""
         sender = message["sender_id"]
         business_id = message["business_id"]
         now = time.time()
@@ -419,7 +419,7 @@ class ConversationService(CommonService):
                        and m.get("turn_status") in {"running", "sending", "finished"} for m in messages[index + 1:]):
                     return "skip", [], []
                 if waiting and row.get("claim_id") == attempt and row.get("claim_until", 0) > now + 30:
-                    return "wait", [], []
+                    return "wait", [row], []
             else:
                 if message.get("chat_type") == "p2p":
                     if cls._archived_delivery(conv, sender, business_id):
@@ -435,8 +435,8 @@ class ConversationService(CommonService):
             conv.message = messages
             conv.save(only=[cls.model.message, cls.model.reference] if paged else [cls.model.message])
             if waiting:
-                return "wait", [], []
-            prefix = [m for m in messages[:index] if m.get("turn_status") not in {"waiting", "running"}]
+                return "wait", [row], []
+            prefix = [m for m in messages[:index] if m.get("turn_status") not in {"waiting", "running", "interrupted"}]
             return "run", prefix + [row], list(conv.reference or [])
 
     @classmethod
@@ -482,6 +482,8 @@ class ConversationService(CommonService):
                 if row.get("id") == turn_id and row.get("claim_id") == attempt:
                     if row.get("turn_status") == "sending":
                         row["turn_status"] = "finished"
+                    elif row.get("turn_status") in {"waiting", "running"}:
+                        row["turn_status"] = "interrupted"
                     row.pop("claim_id", None)
                     row.pop("claim_until", None)
                     conv.save(only=[cls.model.message])

@@ -271,12 +271,14 @@ def test_channel_claims_order_each_sender_and_merge_interleaved_answers(monkeypa
 
     assert claim("a", "first", "t1")[0] == "run"
     assert claim("a", "first", "retry")[0] == "skip"
-    assert claim("a", "second", "t2")[0] == "wait"
+    status, queued, _ = claim("a", "second", "t2")
+    assert status == "wait" and [m["id"] for m in queued] == ["t2"]
     assert claim("b", "first", "b1")[0] == "run"
     assert commit("b", "b1", "b1")
     assert not commit("b", "t1", "t1")
     assert commit("a", "t1", "t1")
-    assert claim("a", "second", "t2")[0] == "wait"  # The previous reply is being delivered.
+    status, queued, _ = claim("a", "second", "t2")  # The previous reply is being delivered.
+    assert status == "wait" and [m["id"] for m in queued] == ["t2"]
     ConversationService.release_channel_turn.__wrapped__(_ConversationService, "group", "t1", "t1")
     status, messages, refs = claim("a", "second", "t2")
     assert status == "run"
@@ -287,6 +289,24 @@ def test_channel_claims_order_each_sender_and_merge_interleaved_answers(monkeypa
     assert [m.get("sender_id") for m in state.message if m["role"] == "assistant"] == ["a", "b"]
     assert claim("a", "first", "late")[0] == "skip"
     assert len([m for m in state.message if m.get("business_id") == "first" and m.get("role") == "user"]) == 2
+
+
+def test_interrupted_turn_can_resume_and_does_not_pollute_the_next_question(channel_db):
+    Conversation.create(id="active", dialog_id="hr", name="channel:bot:s", message=[], reference=[])
+    release = ConversationService.release_channel_turn.__wrapped__
+    assert _private_claim()[0] == "run"
+    release(ConversationService, "active", "current", "current")
+    stopped = Conversation.get_by_id("active").message[0]
+    assert stopped["turn_status"] == "interrupted" and "claim_id" not in stopped
+
+    claim = ConversationService.claim_channel_turn.__wrapped__
+    status, messages, _ = claim(ConversationService, "active", dict(stopped, id="retry"), "retry")
+    assert status == "run" and len(messages) == 1 and messages[0]["id"] == "current"
+    release(ConversationService, "active", "current", "retry")
+    followup = dict(stopped, id="next", content="另一件事", business_id="next-event")
+    status, messages, _ = claim(ConversationService, "active", followup, "next")
+    assert status == "run" and [m["content"] for m in messages] == ["另一件事"]
+    assert claim(ConversationService, "active", dict(stopped, id="late"), "late")[0] == "skip"
 
 
 def test_channel_expired_claim_can_resume_without_publishing_two_final_replies(monkeypatch):

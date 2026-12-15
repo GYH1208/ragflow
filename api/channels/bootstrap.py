@@ -254,6 +254,40 @@ def _make_chat_handler(ch):
 
     admission_locks = WeakValueDictionary()
 
+    async def answer_claimed(msg, dia, conv, question, pi_enabled):
+        from api.db.services import hr_pi_service
+
+        attempt = question["id"]
+        lock = admission_locks.setdefault((conv.id, msg.sender_id), asyncio.Lock())
+        claim = None
+        try:
+            while True:
+                async with lock:
+                    # Cancelling the callback cannot stop a database transaction already running in a thread.
+                    claim = asyncio.create_task(asyncio.to_thread(ConversationService.claim_channel_turn, conv.id, question, attempt))
+                    status, messages, references = await asyncio.shield(claim)
+                if status == "skip":
+                    return
+                if status == "run":
+                    break
+                await asyncio.sleep(0.25)
+
+            history = _select_channel_history(
+                hr_pi_service.actor_messages(messages, msg.sender_id),
+                refine_multiturn=pi_enabled or bool((dia.prompt_config or {}).get("refine_multiturn")),
+            )
+            pi_history = hr_pi_service.PiHistory.from_conversation(history, references) if pi_enabled else None
+            conv.message = list(history)
+            conv.reference = [{"chunks": [], "doc_aggs": []}]
+            async with asyncio.timeout(ConversationService.CHANNEL_CLAIM_SECONDS - 5):
+                await answer(msg, dia, conv, history, messages[-1]["id"], attempt, True, pi_history)
+        finally:
+            if claim is not None:
+                # A redelivery may own an older turn ID. Wait for its commit before releasing it.
+                status, messages, _ = await claim
+                if status in {"run", "wait"}:
+                    await asyncio.to_thread(ConversationService.release_channel_turn, conv.id, messages[-1]["id"], attempt)
+
     async def handle(msg: IncomingMessage) -> None:
         if not (msg.text or "").strip():
             return
@@ -289,51 +323,22 @@ def _make_chat_handler(ch):
             return
 
         message_id = get_uuid()
-        attempt = message_id
         question = stamp_user_message({"role": "user", "content": msg.text, "id": message_id})
-        pi_history = None
         if isolated:
-            question.update(sender_id=msg.sender_id, chat_type=msg.chat_type, business_id=msg.business_id or "arrival:" + attempt)
-            lock = admission_locks.setdefault((conv.id, msg.sender_id), asyncio.Lock())
-            while True:
-                async with lock:
-                    status, messages, references = await asyncio.to_thread(
-                        ConversationService.claim_channel_turn, conv.id, question, attempt,
-                    )
-                if status == "skip":
-                    return
-                if status == "run":
-                    break
-                await asyncio.sleep(0.25)
-            # A retry can resume an abandoned turn; keep the original turn ID.
-            message_id = messages[-1]["id"]
-            history = hr_pi_service.actor_messages(messages, msg.sender_id)
-            history = _select_channel_history(
-                history, refine_multiturn=pi_enabled or bool((dia.prompt_config or {}).get("refine_multiturn")),
-            )
-            if pi_enabled:
-                pi_history = hr_pi_service.PiHistory.from_conversation(history, references)
-            conv.message = list(history)
-            conv.reference = []
-        else:
-            if not conv.message:
-                conv.message = []
-            conv.message.append(question)
-            history = _select_channel_history(
-                conv.message,
-                refine_multiturn=bool((dia.prompt_config or {}).get("refine_multiturn")),
-            )
+            question.update(sender_id=msg.sender_id, chat_type=msg.chat_type, business_id=msg.business_id or "arrival:" + message_id)
+            await answer_claimed(msg, dia, conv, question, pi_enabled)
+            return
+
+        if not conv.message:
+            conv.message = []
+        conv.message.append(question)
+        history = _select_channel_history(
+            conv.message,
+            refine_multiturn=bool((dia.prompt_config or {}).get("refine_multiturn")),
+        )
         conv.reference = [r for r in (conv.reference or []) if r]
         conv.reference.append({"chunks": [], "doc_aggs": []})
-
-        if isolated:
-            try:
-                async with asyncio.timeout(ConversationService.CHANNEL_CLAIM_SECONDS - 5):
-                    await answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history)
-            finally:
-                await asyncio.to_thread(ConversationService.release_channel_turn, conv.id, message_id, attempt)
-        else:
-            await answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history)
+        await answer(msg, dia, conv, history, message_id, message_id, False, None)
 
     async def answer(msg, dia, conv, history, message_id, attempt, isolated, pi_history):
         terminal_committed = False
@@ -695,13 +700,16 @@ def _make_chat_handler(ch):
     return handle
 
 
-async def _stop_channel(running: dict, account_id: str) -> None:
+async def _stop_channel(running: dict, account_id: str, *, shutdown: bool = False) -> None:
     entry = running.pop(account_id, None)
     if not entry:
         return
     ch = entry["ch"]
     try:
-        await ch.stop()
+        if shutdown and ch.channel_id == "wecom":
+            await ch.stop(drain_timeout=20)
+        else:
+            await ch.stop()
         LOGGER.info("stopped chat channel %s:%s", ch.channel_id, account_id)
     except Exception as ex:
         LOGGER.error("failed to stop chat channel %s: %s", account_id, ex)
@@ -795,8 +803,7 @@ async def run_channels(stop_event: threading.Event) -> None:
                 await asyncio.sleep(1)
     finally:
         LOGGER.info("Stopping chat channels...")
-        for account_id in list(running.keys()):
-            await _stop_channel(running, account_id)
+        await asyncio.gather(*(_stop_channel(running, account_id, shutdown=True) for account_id in list(running)))
 
 
 def start_channel_server(stop_event: threading.Event) -> None:

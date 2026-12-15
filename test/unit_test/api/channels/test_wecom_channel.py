@@ -3,10 +3,12 @@ import base64
 import hashlib
 import json
 import logging
+import threading
 from unittest.mock import AsyncMock, call
 
 import pytest
 
+from api.channels import bootstrap
 from api.channels.core.base import OutgoingFile, OutgoingImage, OutgoingMessage
 from api.channels.wecom.channel import WeComAccount, WeComChannel, _build
 
@@ -390,6 +392,74 @@ async def test_disconnect_fails_and_clears_pending_requests():
     with pytest.raises(ConnectionError, match="disconnected"):
         await task
     assert channel._ws_pending == {}
+
+
+@pytest.mark.asyncio
+async def test_server_shutdown_keeps_wecom_open_until_the_final_reply_is_acknowledged(monkeypatch, caplog):
+    channel = make_channel()
+    stop_event = threading.Event()
+    started = asyncio.Event()
+    finish = asyncio.Event()
+    events = []
+
+    async def handle(message):
+        started.set()
+        await finish.wait()
+        reply = OutgoingMessage(message.chat_id, "private answer", reply_to_message_id=message.message_id)
+        await channel.send_stream(reply, "stream", True)
+        events.append("acknowledged")
+
+    async def acknowledge(payload):
+        ack = {"cmd": "aibot_respond_msg", "headers": payload["headers"], "errcode": 0}
+        await channel._handle_ws_payload(json.dumps(ack))
+
+    async def reconcile(running, failed):
+        running["acc"] = {"ch": channel}
+        await channel._handle_ws_payload(json.dumps({
+            "cmd": "aibot_msg_callback",
+            "headers": {"req_id": "callback-1"},
+            "body": {"from": {"userid": "employee"}, "msgtype": "text", "text": {"content": "private question"}},
+        }))
+        await started.wait()
+        stop_event.set()
+        asyncio.get_running_loop().call_soon(finish.set)
+
+    channel.set_message_handler(handle)
+    channel._ws.send_json.side_effect = acknowledge
+    channel._ws.close.side_effect = lambda: events.append("closed")
+    monkeypatch.setattr(bootstrap, "_register_channels", lambda: None)
+    monkeypatch.setattr(bootstrap, "_reconcile", reconcile)
+    with caplog.at_level(logging.INFO, logger="api.channels.wecom.channel"):
+        await asyncio.wait_for(bootstrap.run_channels(stop_event), 1)
+    assert events == ["acknowledged", "closed"]
+    assert "final text acknowledged req_id=callback-1" in caplog.text
+    assert "private" not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_shutdown_cancels_a_stuck_wecom_callback_after_the_grace_period(caplog):
+    channel = make_channel()
+    ws = channel._ws
+    blocked = asyncio.Event()
+    channel._schedule_ws_callback(blocked.wait())
+    (task,) = channel._ws_callback_tasks
+    with caplog.at_level(logging.WARNING, logger="api.channels.wecom.channel"):
+        await asyncio.wait_for(channel.stop(drain_timeout=0.02), 1)
+    assert task.cancelled() and not channel._ws_callback_tasks
+    assert "shutdown interrupted 1 callbacks" in caplog.text
+    ws.close.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_failed_final_reply_is_logged_as_unconfirmed_without_text_or_retry(caplog):
+    channel = make_channel()
+    channel._ws.send_json.side_effect = ConnectionError("offline")
+    reply = OutgoingMessage("chat", "private answer", reply_to_message_id="callback-2")
+    with caplog.at_level(logging.INFO, logger="api.channels.wecom.channel"), pytest.raises(ConnectionError):
+        await channel.send_stream(reply, "stream", True)
+    assert channel._ws.send_json.await_count == 1
+    assert "final text unconfirmed req_id=callback-2" in caplog.text
+    assert "acknowledged" not in caplog.text and "private" not in caplog.text
 
 
 @pytest.mark.asyncio

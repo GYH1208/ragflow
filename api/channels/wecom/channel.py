@@ -230,7 +230,15 @@ class WeComChannel(Channel):
             self.account.agent_id,
         )
 
-    async def stop(self) -> None:
+    async def stop(self, *, drain_timeout: float = 0) -> None:
+        # Keep the reader alive for ACKs. A credential change still stops immediately.
+        if drain_timeout and self._ws_callback_tasks:
+            try:
+                async with asyncio.timeout(drain_timeout):
+                    while self._ws_callback_tasks:
+                        await asyncio.wait(tuple(self._ws_callback_tasks))
+            except TimeoutError:
+                LOGGER.warning("[wecom:%s] shutdown interrupted %d callbacks", self.account_id, len(self._ws_callback_tasks))
         self._stop_requested = True
         self._fail_pending_requests(ConnectionError("wecom channel stopped"))
         callback_tasks = list(self._ws_callback_tasks)
@@ -770,19 +778,15 @@ class WeComChannel(Channel):
         if not message.text:
             raise ValueError("wecom stream reply requires non-empty text")
 
-        await self._ws_request(
-            "aibot_respond_msg",
-            {
-                "msgtype": "stream",
-                "stream": {
-                    "id": stream_id,
-                    "content": message.text,
-                    "finish": finish,
-                },
-            },
-            request_id=message.reply_to_message_id,
-        )
+        payload = {"msgtype": "stream", "stream": {"id": stream_id, "content": message.text, "finish": finish}}
+        try:
+            await self._ws_request("aibot_respond_msg", payload, request_id=message.reply_to_message_id)
+        except (Exception, asyncio.CancelledError):
+            if finish:
+                LOGGER.warning("[wecom:%s] final text unconfirmed req_id=%s", self.account_id, message.reply_to_message_id)
+            raise
         if finish:
+            LOGGER.info("[wecom:%s] final text acknowledged req_id=%s", self.account_id, message.reply_to_message_id)
             await self._send_websocket_attachments(message)
         return True
 

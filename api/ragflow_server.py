@@ -25,6 +25,7 @@ import os
 # The API server should not block startup on external network access.
 os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
 
+import asyncio
 import logging
 import signal
 import sys
@@ -47,6 +48,7 @@ from agent.plugin import GlobalPluginManager
 from rag.utils.redis_conn import RedisDistributedLock
 
 stop_event = threading.Event()
+logger = logging.getLogger(__name__)
 
 RAGFLOW_DEBUGPY_LISTEN = int(os.environ.get('RAGFLOW_DEBUGPY_LISTEN', "0"))
 
@@ -70,10 +72,24 @@ def update_progress():
 
 def signal_handler(sig, frame):
     logging.info("Received interrupt signal, shutting down...")
-    shutdown_all_mcp_sessions()
     stop_event.set()
-    stop_event.wait(1)
-    sys.exit(0)
+
+
+async def serve_until_stopped(channel_thread):
+    async def shutdown_trigger():
+        await asyncio.to_thread(stop_event.wait)
+        # HR MCP calls back into this HTTP server. Keep the loop serving until the
+        # channel has received its final ACK, leaving room for HTTP shutdown.
+        if channel_thread is not None:
+            await asyncio.to_thread(channel_thread.join, timeout=24)
+            if channel_thread.is_alive():
+                logger.warning("Channel shutdown exceeded its grace period")
+
+    try:
+        await app.run_task(host=settings.HOST_IP, port=settings.HOST_PORT, debug=False, shutdown_trigger=shutdown_trigger)
+    finally:
+        stop_event.set()
+
 
 if __name__ == '__main__':
     faulthandler.enable()
@@ -152,6 +168,7 @@ if __name__ == '__main__':
                 name="chat-channels",
             )
             t.start()
+            return t
         except Exception:
             logging.exception("Failed to start chat channel server")
 
@@ -161,12 +178,16 @@ if __name__ == '__main__':
             start_chat_channels()
     else:
         threading.Timer(1.0, delayed_start_update_progress).start()
-        start_chat_channels()
+        channel_thread = start_chat_channels()
 
     # start http server
     try:
         logging.info(f"RAGFlow server is ready after {time.time() - start_ts}s initialization.")
-        app.run(host=settings.HOST_IP, port=settings.HOST_PORT, use_reloader=RuntimeConfig.DEBUG, debug=False)
+        if RuntimeConfig.DEBUG:
+            app.run(host=settings.HOST_IP, port=settings.HOST_PORT, use_reloader=True, debug=False)
+        else:
+            asyncio.run(serve_until_stopped(channel_thread))
+            shutdown_all_mcp_sessions()
     except Exception as e:
         logging.exception(f"Unhandled exception: {e}")
         stop_event.set()

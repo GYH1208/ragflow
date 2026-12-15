@@ -1,4 +1,6 @@
+import asyncio
 import sys
+import threading
 from types import ModuleType, SimpleNamespace
 
 import pytest
@@ -1392,6 +1394,38 @@ async def test_wecom_pilot_projects_sender_history_and_delivers_only_requested_i
     assert [(out.chat_id, [i.image_id for i in out.images]) for out in channel.messages] == (
         [("group", ["kb-target"])] if pdf_allowed and bucket == "kb" else []
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", ["wait", "run", "skip"])
+async def test_wecom_shutdown_releases_the_original_turn_even_during_admission(monkeypatch, status):
+    dialog = SimpleNamespace(id="d", tenant_id="t", kb_ids=["kb"], prompt_config={})
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "d")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "t")
+    install_handler_service_stubs(monkeypatch, conversation=FakeConversation(), dialog=dialog, async_chat=None, persisted=[])
+    service = sys.modules["api.db.services.conversation_service"].ConversationService
+    loop = asyncio.get_running_loop()
+    writing = asyncio.Event()
+    commit = threading.Event()
+    released = []
+
+    def claim(key, message, attempt):
+        loop.call_soon_threadsafe(writing.set)
+        assert commit.wait(2)
+        return status, [dict(message, id="original")] if status != "skip" else [], []
+
+    service.claim_channel_turn = staticmethod(claim)
+    service.release_channel_turn = staticmethod(lambda *args: released.append(args))
+    channel = RecordingStreamingChannel()
+    message = IncomingMessage("wecom", "account-1", "self", "p2p", "reply", "self", "提问")
+    task = asyncio.create_task(bootstrap._make_chat_handler(channel)(message))
+    await asyncio.wait_for(writing.wait(), 1)
+    task.cancel()
+    commit.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert released == ([] if status == "skip" else [("conversation-1", "original", "generated-id")])
+    assert not channel.stream_updates
 
 
 @pytest.mark.asyncio
