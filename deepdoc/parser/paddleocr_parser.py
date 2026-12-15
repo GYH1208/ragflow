@@ -30,6 +30,7 @@ import numpy as np
 import pdfplumber
 import requests
 from PIL import Image
+from pypdf import PdfReader, PdfWriter
 
 from common.constants import MAXIMUM_PAGE_NUMBER
 
@@ -260,6 +261,8 @@ class PaddleOCRParser(RAGFlowPdfParser):
         callback: Optional[Callable[[float, str], None]] = None,
         *,
         parse_method: str = "raw",
+        from_page: int = 0,
+        to_page: int = MAXIMUM_PAGE_NUMBER,
         base_url: Optional[str] = None,
         access_token: Optional[str] = None,
         algorithm: Optional[AlgorithmType] = None,
@@ -299,13 +302,23 @@ class PaddleOCRParser(RAGFlowPdfParser):
         if not cfg.base_url:
             raise RuntimeError("[PaddleOCR] Base URL missing")
 
-        # Prepare file data and generate page images for cropping
+        # Submit only this task's pages and keep its clip coordinates local.
         data_bytes = self._prepare_file_data(filepath, binary)
+        if from_page or to_page < MAXIMUM_PAGE_NUMBER:
+            reader = PdfReader(BytesIO(data_bytes))
+            end_page = min(to_page, len(reader.pages))
+            if not 0 <= from_page < end_page:
+                raise ValueError("[PaddleOCR] PDF page range is empty")
+            if from_page or end_page < len(reader.pages):
+                writer = PdfWriter()
+                writer.append(reader, pages=(from_page, end_page), import_outline=False)
+                with BytesIO() as subset:
+                    writer.write(subset)
+                    data_bytes = subset.getvalue()
 
-        # Generate page images for cropping functionality
-        input_source = filepath if binary is None else binary
         try:
-            self.__images__(input_source, callback=callback)
+            self.__images__(data_bytes, callback=callback)
+            self.page_from = from_page
         except Exception as e:
             self.logger.warning(f"[PaddleOCR] Failed to generate page images for cropping: {e}")
 

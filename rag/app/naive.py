@@ -286,6 +286,8 @@ def by_paddleocr(
                 sections, tables = pdf_parser.parse_pdf(
                     filepath=filename,
                     binary=binary,
+                    from_page=from_page,
+                    to_page=to_page,
                     callback=callback,
                     parse_method=parse_method,
                     **kwargs,
