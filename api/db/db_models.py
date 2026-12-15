@@ -33,12 +33,15 @@ from peewee import (
     OperationalError,
     ProgrammingError,
     BigIntegerField,
+    BlobField,
     BooleanField,
     CharField,
     CompositeKey,
     DateTimeField,
+    DoubleField,
     Field,
     FloatField,
+    ForeignKeyField,
     IntegerField,
     Metadata,
     Model,
@@ -1177,10 +1180,51 @@ class Conversation(DataBaseModel):
     name = CharField(max_length=255, null=True, help_text="conversation name", index=True)
     message = JSONField(null=True)
     reference = JSONField(null=True, default=[])
+    # NULL keeps the legacy JSON format, including pre-existing channel sessions.
+    storage_mode = CharField(max_length=8, null=True)
     user_id = CharField(max_length=255, null=True, help_text="user_id", index=True)
 
     class Meta:
         db_table = "conversation"
+
+
+class ConversationMessage(DataBaseModel):
+    id = CharField(max_length=32, primary_key=True)
+    conversation = ForeignKeyField(Conversation, on_delete="CASCADE", index=False)
+    turn_id = CharField(max_length=32)
+    turn_seq = BigIntegerField()
+    role = CharField(max_length=12)
+    reply_to_id = CharField(max_length=32, null=True)
+    actor_key = CharField(max_length=64)
+    business_key = CharField(max_length=64, null=True)
+    content = LongTextField()
+    event_at = DoubleField()
+    turn_status = CharField(max_length=16, null=True)
+    claim_id = CharField(max_length=32, null=True)
+    claim_until = DoubleField(null=True)
+
+    class Meta:
+        db_table = "conversation_message"
+        indexes = (
+            (("conversation", "turn_id", "role"), True),
+            (("conversation", "turn_seq", "role"), True),
+            (("conversation", "actor_key", "business_key"), True),
+            (("conversation", "actor_key", "role", "turn_seq"), False),
+            (("conversation", "actor_key", "turn_status", "turn_seq"), False),
+        )
+
+
+class ConversationReference(DataBaseModel):
+    answer_message = ForeignKeyField(ConversationMessage, on_delete="CASCADE", index=False)
+    part_no = IntegerField()
+    part_count = IntegerField()
+    payload = BlobField()
+    # Late evidence resolution only updates this small override on part zero.
+    used_chunk_ids = JSONField(null=True)
+
+    class Meta:
+        db_table = "conversation_reference"
+        primary_key = CompositeKey("answer_message", "part_no")
 
 
 class APIToken(DataBaseModel):
@@ -1637,6 +1681,13 @@ def alter_db_add_column(migrator, table_name, column_name, column_type):
         raise
 
 
+def migrate_channel_storage(migrator):
+    # Avoid attempting a table alteration on every restart. Older writers omit
+    # this nullable column and continue using the JSON representation.
+    if not any(column.name == "storage_mode" for column in migrator.database.get_columns("conversation")):
+        alter_db_add_column(migrator, "conversation", "storage_mode", CharField(max_length=8, null=True))
+
+
 def migrate_api_token_metadata(migrator):
     alter_db_add_column(migrator, "api_token", "name", CharField(max_length=64, null=False, default="旧版 API Key"))
     alter_db_add_column(migrator, "api_token", "is_legacy", BooleanField(null=False, default=True))
@@ -1903,6 +1954,7 @@ def migrate_db():
     alter_db_add_column(migrator, "task", "digest", TextField(null=True, help_text="task digest", default=""))
     alter_db_add_column(migrator, "task", "chunk_ids", LongTextField(null=True, help_text="chunk ids", default=""))
     alter_db_add_column(migrator, "conversation", "user_id", CharField(max_length=255, null=True, help_text="user_id", index=True))
+    migrate_channel_storage(migrator)
     alter_db_add_column(migrator, "task", "task_type", CharField(max_length=32, null=False, default=""))
     alter_db_add_column(migrator, "task", "priority", IntegerField(default=0))
     alter_db_add_column(migrator, "user_canvas", "permission", CharField(max_length=16, null=False, help_text="me|team", default="me", index=True))

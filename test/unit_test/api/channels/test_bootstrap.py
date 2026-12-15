@@ -88,7 +88,7 @@ def install_handler_service_stubs(
         get_by_id = staticmethod(lambda dialog_id: (True, dialog))
 
     class FakeConversationService:
-        get_or_create_for_channel = staticmethod(lambda dialog_id, account_id, chat_id: conversation)
+        get_or_create_for_channel = staticmethod(lambda dialog_id, account_id, chat_id, *, private_hr=False: conversation)
         update_by_id = staticmethod(lambda conversation_id, payload: persisted.append((conversation_id, payload)))
         update_reference_evidence = staticmethod(
             lambda conversation_id, message_id, chunk_ids: True
@@ -475,7 +475,7 @@ async def _run_handler_case(
 
     class FakeConversationService:
         @staticmethod
-        def get_or_create_for_channel(dialog_id, account_id, chat_id):
+        def get_or_create_for_channel(dialog_id, account_id, chat_id, *, private_hr=False):
             return conversation
 
         @staticmethod
@@ -1463,3 +1463,34 @@ async def test_private_wecom_reference_save_failure_keeps_the_generated_answer(m
     assert not channel.messages
     finals = [m.text for m, _, done in channel.stream_updates if done]
     assert finals == ([] if retry == "stale" else ["已生成的答案"])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("kind", "target", "eligible"), [("p2p", True, True), ("group", True, False), ("p2p", False, False)])
+async def test_row_storage_only_for_verified_hr_private_events(monkeypatch, kind, target, eligible):
+    channel = RecordingStreamingChannel()
+    conversation = FakeConversation()
+    dialog = SimpleNamespace(id="d", tenant_id="t", kb_ids=[], prompt_config={})
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "d" if target else "different")
+    monkeypatch.setenv("HR_PI_TENANT_ID", "t")
+    monkeypatch.setenv("HR_PI_ENABLED", "0")
+    conversation.storage_mode = "rows"
+    install_handler_service_stubs(monkeypatch, conversation=conversation, dialog=dialog, async_chat=None, persisted=[])
+    service = sys.modules["api.db.services.conversation_service"].ConversationService
+    checked = []
+    claimed = []
+
+    def get_or_create(*args, private_hr=False):
+        checked.append(private_hr)
+        return conversation
+
+    def claim(*args):
+        claimed.append(args)
+        return "skip", [], []
+
+    service.get_or_create_for_channel = staticmethod(get_or_create)
+    service.claim_channel_turn = staticmethod(claim)
+    await bootstrap._make_chat_handler(channel)(IncomingMessage("wecom", "account-1", "chat", kind, "reply", "self", "提问"))
+    assert checked == [eligible]
+    assert bool(claimed) == eligible
+    assert not channel.stream_updates and not channel.messages

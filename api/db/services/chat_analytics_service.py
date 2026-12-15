@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from api.db.db_models import DB, API4Conversation, Conversation, Dialog
+from api.db.db_models import DB, API4Conversation, Conversation, ConversationMessage, Dialog
 from common.constants import StatusEnum
 
 
@@ -186,18 +186,27 @@ class ChatAnalyticsService:
         if not dialog_ids:
             return []
 
-        query = model.select(
-            model.dialog_id,
-            model.message,
-            model.create_time,
-            model.update_time,
-        ).where(model.dialog_id.in_(dialog_ids)).order_by(model.id.asc())
+        fields = [model.dialog_id, model.message, model.create_time, model.update_time]
+        if model is Conversation:
+            fields.extend([model.id, model.storage_mode])
+        query = model.select(*fields).where(model.dialog_id.in_(dialog_ids)).order_by(model.id.asc())
         rows = []
         offset = 0
         while True:
             batch = list(
                 query.offset(offset).limit(cls.BATCH_SIZE).dicts()
             )
+            # Only question timestamps are needed for row-backed chats. Never
+            # count both representations or fetch the answer and its sources.
+            channels = {row["id"]: row for row in batch if row.get("storage_mode") == "rows"}
+            if channels:
+                for parent in channels.values():
+                    parent["message"] = []
+                questions = ConversationMessage.select(ConversationMessage.conversation, ConversationMessage.event_at).where(
+                    ConversationMessage.conversation.in_(list(channels)), ConversationMessage.role == "user"
+                )
+                for cid, stamp in questions.tuples().iterator():
+                    channels[cid]["message"].append({"role": "user", "created_at": stamp})
             rows.extend(batch)
             if len(batch) < cls.BATCH_SIZE:
                 break

@@ -202,3 +202,37 @@ async def test_openai_stateless_route_passes_only_request_messages_and_authentic
     assert messages == [{"role": "user", "content": "这一轮的问题"}]
     assert mode == stream and options["_pi_access"].allowed == frozenset({"kb"})
     assert "_pi_history" not in options and "session_id" not in options
+
+
+@pytest.mark.asyncio
+async def test_public_session_cannot_choose_storage_mode(monkeypatch, routes):
+    client, modules, _ = routes
+    module = modules["chat_api"]
+    assert "storage_mode" not in module._build_session_response({"message": [], "storage_mode": None})
+    monkeypatch.setattr(sessions.ConversationService, "query", lambda **kw: [object()])
+    updates = []
+    monkeypatch.setattr(sessions.ConversationService, "update_by_id", lambda key, fields: updates.append(fields) or True)
+    response = await client.patch("/chats/d/sessions/s", json={"storage_mode": "rows"})
+    assert (await response.get_json())["code"] != 0
+    assert not updates
+
+
+@pytest.mark.asyncio
+async def test_private_rows_stay_out_of_session_routes_after_target_changes(monkeypatch, routes):
+    client, _, dia = routes
+    monkeypatch.setenv("HR_PI_DIALOG_ID", "changed")
+    dia.icon = ""
+    data = {"id": "s", "dialog_id": "d", "user_id": None, "storage_mode": "rows", "message": [], "reference": []}
+    channel = SimpleNamespace(**data, to_dict=lambda: dict(data))
+    monkeypatch.setattr(sessions.ConversationService, "get_by_id", lambda key: (True, channel))
+    monkeypatch.setattr(sessions.ConversationService, "query", lambda **kw: [channel])
+    updates = []
+    monkeypatch.setattr(sessions.ConversationService, "update_by_id", lambda key, fields: updates.append(fields) or True)
+    monkeypatch.setattr(sessions.ConversationService, "delete_by_id", lambda key: updates.append(key) or 1)
+    for response in (
+        await client.get("/chats/d/sessions/s"),
+        await client.patch("/chats/d/sessions/s", json={"name": "changed"}),
+        await client.delete("/chats/d/sessions", json={"ids": ["s"]}),
+    ):
+        assert (await response.get_json())["code"] != 0
+    assert not updates

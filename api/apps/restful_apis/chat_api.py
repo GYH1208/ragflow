@@ -161,6 +161,7 @@ def _validate_name(name, *, required=True):
 
 def _build_session_response(conv: dict) -> dict:
     conv = dict(conv)
+    conv.pop("storage_mode", None)
     conv["chat_id"] = conv.pop("dialog_id", conv.get("chat_id"))
     messages = conv.pop("message", conv.get("messages", []))
     conv["messages"] = [{k: v for k, v in m.items() if k != "_request_hash"} if isinstance(m, dict) else m for m in messages or []]
@@ -178,6 +179,18 @@ def _session_owner_filter(dialog):
     if hr_pi.is_target(dialog):
         return {"user_id": ConversationService.session_owner(current_user.id, hr_pi.Access.current())}
     return {}
+
+
+def _get_web_session(session_id):
+    ok, session = ConversationService.get_by_id(session_id)
+    if ok and getattr(session, "storage_mode", None) == "rows":
+        return False, None
+    return ok, session
+
+
+def _web_sessions(**filters):
+    # A channel session stays private even when the target assistant is reconfigured.
+    return [row for row in ConversationService.query(**filters) if getattr(row, "storage_mode", None) != "rows"]
 
 
 def _build_default_completion_dialog():
@@ -832,7 +845,7 @@ async def get_session(chat_id, session_id):
     if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
-        ok, conv = await thread_pool_exec(ConversationService.get_by_id, session_id)
+        ok, conv = await thread_pool_exec(_get_web_session, session_id)
         if not ok:
             return get_data_error_result(message="Session not found!")
         if conv.dialog_id != chat_id:
@@ -860,12 +873,14 @@ async def update_session(chat_id, session_id):
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         req = await get_request_json()
-        if not ConversationService.query(id=session_id, dialog_id=chat_id, **_session_owner_filter(owned[0])):
+        if not _web_sessions(id=session_id, dialog_id=chat_id, **_session_owner_filter(owned[0])):
             return get_data_error_result(message="Session not found!")
         if "message" in req or "messages" in req:
             return get_data_error_result(message="`messages` cannot be changed.")
         if "reference" in req:
             return get_data_error_result(message="`reference` cannot be changed.")
+        if "storage_mode" in req:
+            return get_data_error_result(message="`storage_mode` cannot be changed.")
         name = req.get("name")
         if name is not None:
             if not isinstance(name, str) or not name.strip():
@@ -874,7 +889,7 @@ async def update_session(chat_id, session_id):
         update_fields = {k: v for k, v in req.items() if k not in {"id", "dialog_id", "chat_id", "user_id"}}
         if not ConversationService.update_by_id(session_id, update_fields):
             return get_data_error_result(message="Session not found!")
-        ok, conv = ConversationService.get_by_id(session_id)
+        ok, conv = _get_web_session(session_id)
         if not ok:
             return get_data_error_result(message="Fail to update a session!")
         return get_json_result(data=_build_session_response(conv.to_dict()))
@@ -896,7 +911,7 @@ async def delete_sessions(chat_id):
         session_ids = req.get("ids")
         if not session_ids:
             if req.get("delete_all") is True:
-                session_ids = [conv.id for conv in ConversationService.query(dialog_id=chat_id, **_session_owner_filter(owned[0]))]
+                session_ids = [conv.id for conv in _web_sessions(dialog_id=chat_id, **_session_owner_filter(owned[0]))]
                 if not session_ids:
                     return get_json_result(data={})
             else:
@@ -905,10 +920,10 @@ async def delete_sessions(chat_id):
         errors = []
         success_count = 0
         for sid in unique_ids:
-            if not ConversationService.query(id=sid, dialog_id=chat_id, **_session_owner_filter(owned[0])):
+            if not _web_sessions(id=sid, dialog_id=chat_id, **_session_owner_filter(owned[0])):
                 errors.append(f"The chat doesn't own the session {sid}")
                 continue
-            ok, conv = ConversationService.get_by_id(sid)
+            ok, conv = _get_web_session(sid)
             if ok:
                 for msg in conv.message or []:
                     for file in msg.get("files") or []:
@@ -941,7 +956,7 @@ async def delete_session_message(chat_id, session_id, msg_id):
     if not owned:
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
-        ok, conv = ConversationService.get_by_id(session_id)
+        ok, conv = _get_web_session(session_id)
         scope = _session_owner_filter(owned[0])
         if not ok or conv.dialog_id != chat_id or (scope and conv.user_id != scope["user_id"]):
             return get_data_error_result(message="Session not found!")
@@ -977,7 +992,7 @@ async def update_message_feedback(chat_id, session_id, msg_id):
         return get_json_result(data=False, message="No authorization.", code=RetCode.AUTHENTICATION_ERROR)
     try:
         req = await get_request_json()
-        ok, conv = ConversationService.get_by_id(session_id)
+        ok, conv = _get_web_session(session_id)
         scope = _session_owner_filter(owned[0])
         if not ok or conv.dialog_id != chat_id or (scope and conv.user_id != scope["user_id"]):
             return get_data_error_result(message="Session not found!")
@@ -1223,7 +1238,7 @@ async def session_completion(chat_id_in_arg=""):
             access = hr_pi.Access.current() if target else None
             owner = ConversationService.session_owner(current_user.id, access) if target else current_user.id
             if session_id:
-                e, conv = await thread_pool_exec(ConversationService.get_by_id, session_id)
+                e, conv = await thread_pool_exec(_get_web_session, session_id)
                 if not e:
                     return get_data_error_result(message="Session not found!")
                 if conv.dialog_id != chat_id:

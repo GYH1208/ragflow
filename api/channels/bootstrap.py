@@ -317,9 +317,14 @@ def _make_chat_handler(ch):
         ):
             LOGGER.warning("[%s:%s] missing verified event identity or destination", ch.channel_id, ch.account_id)
             return
-        conv = ConversationService.get_or_create_for_channel(cc.chat_id, ch.account_id, msg.chat_id)
+        private_hr = isolated and msg.chat_type == "p2p"
+        conv = ConversationService.get_or_create_for_channel(cc.chat_id, ch.account_id, msg.chat_id, private_hr=private_hr)
         if conv is None:
             LOGGER.warning("[%s:%s] failed to get conversation for chat %s", ch.channel_id, ch.account_id, msg.chat_id)
+            return
+        if getattr(conv, "storage_mode", None) == "rows" and not private_hr:
+            # Do not let a changed binding or chat type bypass sender isolation.
+            LOGGER.warning("Ignoring channel event outside its private HR conversation scope")
             return
 
         message_id = get_uuid()

@@ -27,6 +27,7 @@ from weakref import WeakValueDictionary
 from peewee import fn
 
 from api.db.db_models import DB, Conversation
+from api.db.services import channel_turn_store
 from api.db.services import hr_pi_service as hr_pi
 from api.db.services.api_service import API4ConversationService
 from api.db.services.common_service import CommonService
@@ -233,6 +234,8 @@ class ConversationService(CommonService):
             )
             if conversation is None:
                 return False
+            if getattr(conversation, "storage_mode", None) == "rows":
+                return channel_turn_store.update_evidence(conversation_id, message_id, used_chunk_ids)
             references, found = cls._merge_reference_evidence(
                 conversation.reference,
                 message_id,
@@ -254,7 +257,7 @@ class ConversationService(CommonService):
     @classmethod
     @DB.connection_context()
     def get_list(cls, dialog_id, page_number, items_per_page, orderby, desc, id, name, user_id=None):
-        sessions = cls.model.select().where(cls.model.dialog_id == dialog_id)
+        sessions = cls.model.select().where(cls.model.dialog_id == dialog_id, cls.model.storage_mode.is_null())
         if id:
             sessions = sessions.where(cls.model.id == id)
         if name:
@@ -273,7 +276,7 @@ class ConversationService(CommonService):
 
     @classmethod
     @DB.connection_context()
-    def get_or_create_for_channel(cls, dialog_id, channel_id, chat_id, name=None):
+    def get_or_create_for_channel(cls, dialog_id, channel_id, chat_id, name=None, *, private_hr=False):
         """Find or create the conversation backing one channel end-user chat.
 
         A chat_channel is bound to a dialog; each end-user chat on that channel
@@ -286,7 +289,7 @@ class ConversationService(CommonService):
         conv_id = hashlib.md5(f"{dialog_id}:{channel_id}:{chat_id}".encode("utf-8")).hexdigest()[:32]
         conv = cls.model.get_or_none(cls.model.id == conv_id)
         if conv is not None:
-            return conv
+            return conv if conv.dialog_id == dialog_id else None
 
         legacy_id = hashlib.md5(f"{channel_id}:{chat_id}".encode("utf-8")).hexdigest()[:32]
         legacy_conv = cls.model.get_or_none(cls.model.id == legacy_id)
@@ -300,6 +303,7 @@ class ConversationService(CommonService):
                 id=conv_id,
                 dialog_id=dialog_id,
                 name=name or f"channel:{channel_id}:{chat_id}",
+                storage_mode="rows" if private_hr and channel_turn_store.enabled_for_new_chat(conv_id) else None,
                 message=[],
                 reference=[],
             )
@@ -307,7 +311,7 @@ class ConversationService(CommonService):
             winner = cls.model.get_or_none(cls.model.id == conv_id)
             if winner is None:
                 raise
-            return winner
+            return winner if winner.dialog_id == dialog_id else None
         return cls.model.get_or_none(cls.model.id == conv_id)
 
     # A crashed worker may be replaced until a final reply has been committed.
@@ -395,6 +399,8 @@ class ConversationService(CommonService):
             conv = cls.model.select().where(cls.model.id == conversation_id).for_update().first()
             if not conv:
                 return "skip", [], []
+            if getattr(conv, "storage_mode", None) == "rows":
+                return channel_turn_store.claim(conversation_id, message, attempt, cls.CHANNEL_CLAIM_SECONDS)
             messages = list(conv.message or [])
             waiting = False
             paged = False
@@ -447,6 +453,8 @@ class ConversationService(CommonService):
             conv = cls.model.select().where(cls.model.id == conversation_id).for_update().first()
             if not conv:
                 return False
+            if getattr(conv, "storage_mode", None) == "rows":
+                return channel_turn_store.finish(conversation_id, sender, turn_id, attempt, answer, reference)
             messages = list(conv.message or [])
             for index, row in enumerate(messages):
                 if row.get("id") != turn_id or row.get("role") != "user" or row.get("sender_id") != sender:
@@ -478,6 +486,8 @@ class ConversationService(CommonService):
             conv = cls.model.select().where(cls.model.id == conversation_id).for_update().first()
             if not conv:
                 return
+            if getattr(conv, "storage_mode", None) == "rows":
+                return channel_turn_store.release(conversation_id, turn_id, attempt)
             for row in conv.message or []:
                 if row.get("id") == turn_id and row.get("claim_id") == attempt:
                     if row.get("turn_status") == "sending":
@@ -623,7 +633,7 @@ async def async_completion(tenant_id, chat_id, question, name="New session", ses
             return
 
     conv = ConversationService.query(id=session_id, dialog_id=chat_id)
-    if not conv:
+    if not conv or getattr(conv[0], "storage_mode", None) == "rows":
         raise LookupError("Session does not exist")
 
     conv = conv[0]
