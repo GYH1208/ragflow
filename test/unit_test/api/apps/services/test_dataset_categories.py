@@ -79,7 +79,7 @@ def test_validate_category_assignment_accepts_none():
 def test_list_datasets_forwards_real_category_filter(monkeypatch):
     captured = {}
     monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda _user_id: [])
-    monkeypatch.setattr(UserService, "get_by_ids", lambda _ids: [])
+    monkeypatch.setattr(UserService, "query", lambda **_kwargs: [])
 
     def fake_get_list(*args, **_kwargs):
         captured["args"] = args
@@ -100,7 +100,7 @@ def test_list_datasets_forwards_real_category_filter(monkeypatch):
 def test_list_datasets_maps_uncategorized_filter(monkeypatch):
     captured = {}
     monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda _user_id: [])
-    monkeypatch.setattr(UserService, "get_by_ids", lambda _ids: [])
+    monkeypatch.setattr(UserService, "query", lambda **_kwargs: [])
 
     def fake_get_list(*args, **_kwargs):
         captured["args"] = args

@@ -683,7 +683,8 @@ def list_datasets(
         owner_ids=owner_ids,
         allowed_dataset_ids=allowed_dataset_ids,
     )
-    users = UserService.get_by_ids([m["tenant_id"] for m in kbs])
+    # Resolve the owners inside the service's connection context, before building the response.
+    users = UserService.query(id=[m["tenant_id"] for m in kbs])
     user_map = {m.id: m.to_dict() for m in users}
     response_data_list = []
     for kb in kbs:

@@ -15,6 +15,7 @@
 #
 import logging
 import os
+from contextlib import nullcontext
 from datetime import datetime
 from typing import List, Optional, Tuple
 
@@ -664,16 +665,9 @@ class Connector2KbService(CommonService):
 
     @classmethod
     def list_connectors(cls, kb_id):
-        fields = [
-            Connector.id,
-            Connector.source,
-            Connector.name,
-            cls.model.auto_parse,
-            Connector.status
-        ]
-        return list(cls.model.select(*fields)\
-                    .join(Connector, on=(cls.model.connector_id==Connector.id))\
-                    .where(
-                        cls.model.kb_id==kb_id
-                    ).dicts()
-        )
+        fields = [Connector.id, Connector.source, Connector.name, cls.model.auto_parse, Connector.status]
+        query = cls.model.select(*fields).join(Connector, on=(cls.model.connector_id == Connector.id)).where(cls.model.kb_id == kb_id)
+        # Materialize the query here, keeping any caller-owned connection open.
+        db = cls.model._meta.database
+        with db.connection_context() if db.is_closed() else nullcontext():
+            return list(query.dicts())

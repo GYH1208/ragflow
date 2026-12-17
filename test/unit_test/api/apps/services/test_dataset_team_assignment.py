@@ -601,7 +601,7 @@ def test_list_datasets_uses_active_team_ids_and_batches_team_names(monkeypatch):
     team_calls = _stub_team_queries(monkeypatch, {"team-1": "Finance"})
     monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda _user_id: ["team-1"])
     monkeypatch.setattr(TenantService, "get_joined_tenants_by_user_id", lambda _user_id: [{"tenant_id": "legacy-owner"}])
-    monkeypatch.setattr(UserService, "get_by_ids", lambda _ids: [])
+    monkeypatch.setattr(UserService, "query", lambda **_kwargs: [])
 
     def get_list(*args, **kwargs):
         captured["team_ids"] = args[0]
@@ -641,7 +641,7 @@ def test_list_owner_filter_does_not_replace_active_team_visibility(monkeypatch):
     _stub_team_queries(monkeypatch)
     monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda _user_id: ["team-active"])
     monkeypatch.setattr(TenantService, "get_joined_tenants_by_user_id", lambda _user_id: [{"tenant_id": "legacy-owner"}])
-    monkeypatch.setattr(UserService, "get_by_ids", lambda _ids: [])
+    monkeypatch.setattr(UserService, "query", lambda **_kwargs: [])
 
     def get_list(*args, **kwargs):
         captured["team_ids"] = args[0]

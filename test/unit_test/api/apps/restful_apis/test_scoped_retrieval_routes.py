@@ -29,7 +29,7 @@ from api.apps.api_key_auth import APIKeyContext
 from api.apps.restful_apis import chunk_api, dataset_api, document_api
 from api.apps.services import dataset_api_service
 from api.db import APIKeyType, TenantPermission
-from api.db.db_models import Knowledgebase, Team
+from api.db.db_models import DB, Knowledgebase, Team, User
 from api.db.services.knowledgebase_service import KnowledgebaseService
 from common.constants import RetCode, StatusEnum
 
@@ -133,12 +133,33 @@ def test_get_list_allowlist_combines_with_visibility_id_name_and_duplicates(data
     assert legacy_total == 2
 
 
+def test_list_datasets_releases_owner_lookup_connection(tmp_path, monkeypatch):
+    database = SqliteDatabase(str(tmp_path / "owners.db"))
+    # The service decorators capture the global database before the test binds the model.
+    for method in ("is_closed", "connect", "close"):
+        monkeypatch.setattr(DB, method, getattr(database, method))
+    monkeypatch.setattr(dataset_api_service.TeamMemberService, "active_team_ids", lambda _user: [])
+    monkeypatch.setattr(KnowledgebaseService, "get_list", lambda *_args, **_kwargs: ([{"id": DATASET_A, "tenant_id": "owner"}], 1))
+
+    with database.bind_ctx([User]):
+        with database.connection_context():
+            database.create_tables([User])
+            User.create(id="owner", nickname="Owner", email="owner@example.invalid")
+
+        try:
+            ok, result = dataset_api_service.list_datasets("owner", {})
+            assert ok and result["data"][0]["nickname"] == "Owner"
+            assert database.is_closed()
+        finally:
+            database.close()
+
+
 def test_list_datasets_passes_allowlist_to_real_pre_paginated_query(dataset_database, monkeypatch):
     """Dropping the route-service allowlist argument would expose unauthorized list rows."""
     _persist_dataset("kb-1")
     _persist_dataset("kb-2")
     monkeypatch.setattr(dataset_api_service.TeamMemberService, "active_team_ids", lambda _tenant_id: [])
-    monkeypatch.setattr(dataset_api_service.UserService, "get_by_ids", lambda _tenant_ids: [])
+    monkeypatch.setattr(dataset_api_service.UserService, "query", lambda **_kwargs: [])
 
     success, result = dataset_api_service.list_datasets(
         "tenant-1",
@@ -166,7 +187,7 @@ def test_scoped_list_filter_cannot_distinguish_unallowlisted_existing_from_missi
     _persist_dataset("kb-allowed", name="Allowed")
     _persist_dataset("kb-hidden", name="Hidden")
     monkeypatch.setattr(dataset_api_service.TeamMemberService, "active_team_ids", lambda _tenant_id: [])
-    monkeypatch.setattr(dataset_api_service.UserService, "get_by_ids", lambda _tenant_ids: [])
+    monkeypatch.setattr(dataset_api_service.UserService, "query", lambda **_kwargs: [])
     base_args = {"page": 1, "page_size": 30, "orderby": "name", "desc": False}
 
     existing_success, existing_result = dataset_api_service.list_datasets(
@@ -195,7 +216,7 @@ def test_scoped_list_allowed_id_and_name_filters_still_return_authorized_dataset
     _persist_dataset("kb-allowed", name="Allowed")
     _persist_dataset("kb-hidden", name="Hidden")
     monkeypatch.setattr(dataset_api_service.TeamMemberService, "active_team_ids", lambda _tenant_id: [])
-    monkeypatch.setattr(dataset_api_service.UserService, "get_by_ids", lambda _tenant_ids: [])
+    monkeypatch.setattr(dataset_api_service.UserService, "query", lambda **_kwargs: [])
 
     success, result = dataset_api_service.list_datasets(
         "tenant-1",
@@ -218,7 +239,7 @@ def test_unscoped_list_missing_id_and_name_keep_legacy_data_error(
     """Removing preflights for every caller would change the legacy JWT/full-access contract."""
     _persist_dataset("kb-allowed", name="Allowed")
     monkeypatch.setattr(dataset_api_service.TeamMemberService, "active_team_ids", lambda _tenant_id: [])
-    monkeypatch.setattr(dataset_api_service.UserService, "get_by_ids", lambda _tenant_ids: [])
+    monkeypatch.setattr(dataset_api_service.UserService, "query", lambda **_kwargs: [])
 
     success, result = dataset_api_service.list_datasets(
         "tenant-1",
