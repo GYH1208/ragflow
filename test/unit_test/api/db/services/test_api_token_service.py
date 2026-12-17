@@ -1,6 +1,6 @@
 import asyncio
-from datetime import datetime, timezone
 import logging
+from datetime import UTC, datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -52,6 +52,31 @@ def token_case(request):
         "name": "WorkBuddy",
         "allowed_dataset_ids": ["dataset-1"],
     }
+
+
+def test_usage_record_releases_its_own_connection(tmp_path, token_case):
+    key_type, model, values = token_case
+    db = SqliteDatabase(str(tmp_path / "usage.db"))
+    with db.bind_ctx([model]):
+        with db.connection_context():
+            db.create_tables([model])
+            model.create(**values)
+
+        api_service.APIKeyUsageService.record(values["token"], key_type, APIKeyLastResult.SUCCESS, False, datetime.now(UTC))
+
+        assert db.is_closed()
+        with db.connection_context():
+            assert model.get().total_calls == 1
+
+
+def test_usage_record_releases_its_own_connection_on_write_error(tmp_path, token_case):
+    key_type, model, values = token_case
+    db = SqliteDatabase(str(tmp_path / "missing-table.db"))
+    with db.bind_ctx([model]):
+        with pytest.raises(OperationalError, match="no such table"):
+            api_service.APIKeyUsageService.record(values["token"], key_type, APIKeyLastResult.ERROR, False, datetime.now(UTC))
+
+        assert db.is_closed()
 
 
 def test_usage_record_atomically_increments_and_replaces_latest_status_for_each_key_type(token_case):

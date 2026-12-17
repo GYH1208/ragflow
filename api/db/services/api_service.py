@@ -13,6 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 #
+from contextlib import nullcontext
 from datetime import datetime
 
 import peewee
@@ -62,12 +63,17 @@ class APIKeyUsageService:
         used_at: datetime,
     ) -> None:
         model = cls._models[key_type]
-        model.update(
+        update = model.update(
             total_calls=model.total_calls + 1,
             retrieval_calls=model.retrieval_calls + (1 if retrieval_started else 0),
             last_used_at=used_at,
             last_result=result.value,
-        ).where(model.token == token).execute()
+        ).where(model.token == token)
+        # Return a connection opened by the response hook. Peewee's connection
+        # context would also close a connection owned by an enclosing caller.
+        db = model._meta.database
+        with db.connection_context() if db.is_closed() else nullcontext():
+            update.execute()
 
 
 class API4ConversationService(CommonService):
