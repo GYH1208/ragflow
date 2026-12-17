@@ -282,6 +282,13 @@ class RetryingPooledMySQLDatabase(PooledMySQLDatabase):
         super().__init__(*args, **kwargs)
 
     def execute_sql(self, sql, params=None, commit=True):
+        # close_stale() can close a borrowed socket from another thread without
+        # clearing this thread's Peewee state. Let the next cursor check out a
+        # connection before sending any SQL. Never switch an active transaction.
+        if self.autoconnect and not self.is_closed() and not self.in_transaction():
+            if getattr(self.connection(), "open", True) is False:
+                self.close()
+
         for attempt in range(self.max_retries + 1):
             try:
                 return super().execute_sql(sql, params, commit)

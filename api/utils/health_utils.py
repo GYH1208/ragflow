@@ -13,6 +13,7 @@
 #  See the License for the specific language governing permissions and
 #  limitations under the License.
 #
+from contextlib import nullcontext
 from datetime import datetime
 import json
 import os
@@ -35,7 +36,8 @@ def check_db() -> tuple[bool, dict]:
     st = timer()
     try:
         # lightweight probe; works for MySQL/Postgres
-        DB.execute_sql("SELECT 1")
+        with DB.connection_context() if DB.is_closed() else nullcontext():
+            DB.execute_sql("SELECT 1")
         return True, {"elapsed": f"{(timer() - st) * 1000.0:.1f}"}
     except Exception as e:
         return False, {"elapsed": f"{(timer() - st) * 1000.0:.1f}", "error": str(e)}
