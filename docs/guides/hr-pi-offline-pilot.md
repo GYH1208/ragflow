@@ -21,6 +21,7 @@ python -m test.evaluation.hr_pi.summarize /tmp/hr-pi-fixture.jsonl
 | 测试 Python API | `HR_PI_ENABLED`、`HR_PI_TENANT_ID`、`HR_PI_DIALOG_ID` | 开关必须为 `1` 且两个 ID 均与实际助手完全相同。新环境不填写这三个值时走原链路。 |
 | Python 与 Node | `HR_PI_SECRET` | 两个本地进程间共享的随机认证密钥，经服务环境注入。 |
 | Python | `HR_PI_URL`、`HR_PI_TIMEOUT_SECONDS` | 回环服务地址，默认 `http://127.0.0.1:17943`。意图判断和后续 MCP 调用默认共用 60 秒，配置值限制在 0.1 到 60 秒。 |
+| Python | `HR_PI_WECOM_ANSWER_EFFORT` | 仅控制目标助手在企微检索后用百炼 DeepSeek V4.1 Flash 生成最终回答的推理强度。可设 `low`、`high` 或 `max`，未设置或值无效时关闭思考。变更后重启 Python API 即可生效。意图判断和证据复核沿用各自的配置。 |
 | Node | `HR_PI_DECISION_TIMEOUT_SECONDS` | 单次 Pi 意图判断默认最多等待 60 秒，接受 0.1 到 60 秒。这个上限同时用于模型请求，模型不自动重试。 |
 | Python | `HR_PI_MCP_URL`、`HR_PI_MCP_TOKEN` | 私有测试 MCP 端点和助手范围的检索凭据。使用 RAGFlow MCP 的 `--mode=host` 接受每个请求的凭据。带已有 API 凭据的入口沿用其作用域。WorkBuddy 和 API Key 共存时，用 `HR_PI_WORKBUDDY_MCP_URL` 指向独立的 WorkBuddy 认证 MCP 进程。 |
 | Node | `HR_PI_PORT`、`HR_PI_MODEL`、`HR_PI_MODEL_BASE_URL`、`HR_PI_MODEL_API_KEY` | 仅监听回环地址。使用与该助手一致的 OpenAI 兼容模型端点和模型 ID。Qwen 决策关闭思考输出。 |

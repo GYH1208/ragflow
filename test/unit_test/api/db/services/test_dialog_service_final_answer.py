@@ -2261,22 +2261,29 @@ def test_hr_personal_conditions_are_applied_only_to_pilot_generation(monkeypatch
 
 
 @pytest.mark.parametrize(
-    "enabled,channel,model_name,factory,expect_disabled",
+    "enabled,channel,model_name,factory,effort,expected",
     [
-        (True, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", True),
-        (False, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", False),
-        (True, False, "deepseek-v4.1-flash", "Tongyi-Qianwen", False),
-        (True, True, "qwen3.8-flash", "Tongyi-Qianwen", False),
-        (True, True, "deepseek-v4.1-flash", "OpenAI", False),
+        (True, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", None, {"thinking": {"type": "disabled"}}),
+        (True, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", "unknown", {"thinking": {"type": "disabled"}}),
+        (True, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", "low", {"enable_thinking": True, "reasoning_effort": "low"}),
+        (False, True, "deepseek-v4.1-flash", "Tongyi-Qianwen", "low", {}),
+        (True, False, "deepseek-v4.1-flash", "Tongyi-Qianwen", "low", {}),
+        (True, True, "qwen3.8-flash", "Tongyi-Qianwen", "low", {}),
+        (True, True, "deepseek-v4.1-flash", "OpenAI", "low", {}),
     ],
 )
-def test_hr_fast_answer_only_applies_to_requested_bailian_flash_replies(monkeypatch, enabled, channel, model_name, factory, expect_disabled):
+@pytest.mark.parametrize("stream", [True, False])
+def test_hr_wecom_answer_effort_only_applies_to_bailian_flash(monkeypatch, enabled, channel, model_name, factory, effort, expected, stream):
     from api.db.services import hr_pi_service
     from api.db.services.hr_pi_tools import ToolResult
 
     monkeypatch.setenv("HR_PI_ENABLED", "1" if enabled else "0")
     monkeypatch.setenv("HR_PI_TENANT_ID", "tenant-1")
     monkeypatch.setenv("HR_PI_DIALOG_ID", "dialog-1")
+    if effort is None:
+        monkeypatch.delenv("HR_PI_WECOM_ANSWER_EFFORT", raising=False)
+    else:
+        monkeypatch.setenv("HR_PI_WECOM_ANSWER_EFFORT", effort)
     monkeypatch.setitem(_LLM_CONFIG, "llm_name", model_name)
     monkeypatch.setitem(_LLM_CONFIG, "llm_factory", factory)
 
@@ -2293,11 +2300,17 @@ def test_hr_fast_answer_only_applies_to_requested_bailian_flash_replies(monkeypa
         monkeypatch,
         answer="外出时在现场打卡 [ID:0]。",
         kbinfos=_make_reference_kbinfos(),
-        stream=True,
+        stream=stream,
         dialog_llm_setting=settings,
         async_chat_kwargs={"_channel_disable_thinking": channel},
     )
     assert len(model.chat_calls) == 1
-    body = model.chat_calls[0][2]["extra_body"]
-    assert body.get("thinking") == ({"type": "disabled"} if expect_disabled else None)
-    assert body["existing"] and settings == {"extra_body": {"existing": True}}
+    _, _, conf, kwargs = model.chat_calls[0]
+    assert conf["extra_body"] == {"existing": True, **expected}
+    if expected.get("enable_thinking"):
+        assert "_disable_thinking" not in conf
+        if stream:
+            assert kwargs["with_reasoning"] is False
+    else:
+        assert "with_reasoning" not in kwargs
+    assert settings == {"extra_body": {"existing": True}}

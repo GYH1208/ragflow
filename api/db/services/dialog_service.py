@@ -15,6 +15,7 @@
 #
 import asyncio
 import logging
+import os
 import re
 import time
 import unicodedata
@@ -1298,6 +1299,7 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
         kwargs["knowledge"] = "\n------\n" + knowledge_text
     system_content = prompt_config["system"].format(**kwargs) + attachments_
     answer_question = generation_question
+    answer_stream_kwargs = {}
     if lightweight_qa:
         system_content += "\n\n" + load_prompt("lightweight_qa")
     if pilot and pi_decision and pi_decision["action"] == "retrieval":
@@ -1309,7 +1311,17 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
         # Bailian's DeepSeek endpoint needs the explicit flag for the answer, independently of Pi routing.
         answer_model = llm_model_config.get("llm_name") or dialog.llm_id or ""
         if gen_conf.get("_disable_thinking") and factory == "Tongyi-Qianwen" and answer_model.split("@", 1)[0].lower() == "deepseek-v4.1-flash":
-            gen_conf["extra_body"] = {**(gen_conf.get("extra_body") or {}), "thinking": {"type": "disabled"}}
+            effort = os.getenv("HR_PI_WECOM_ANSWER_EFFORT")
+            body = gen_conf.get("extra_body") or {}
+            if effort in {"low", "high", "max"}:
+                gen_conf.pop("_disable_thinking")
+                body.pop("thinking", None)
+                # Forward both fields through LiteLLM without dropping the provider-specific effort.
+                body.update(enable_thinking=True, reasoning_effort=effort)
+                answer_stream_kwargs["with_reasoning"] = False
+            else:
+                body["thinking"] = {"type": "disabled"}
+            gen_conf["extra_body"] = body
     # If knowledge was retrieved but the template has no {knowledge}
     # placeholder, auto-append it so the LLM still sees the context.
     if knowledges and "{knowledge}" not in prompt_config.get("system", ""):
@@ -1507,7 +1519,7 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
 
     if stream:
         if llm_model_config["model_type"] == "chat":
-            stream_iter = chat_mdl.async_chat_streamly_delta(prompt + prompt4citation, msg[1:], gen_conf)
+            stream_iter = chat_mdl.async_chat_streamly_delta(prompt + prompt4citation, msg[1:], gen_conf, **answer_stream_kwargs)
         else:
             stream_iter = chat_mdl.async_chat_streamly_delta(prompt + prompt4citation, msg[1:], gen_conf, images=image_files)
         last_state = None
