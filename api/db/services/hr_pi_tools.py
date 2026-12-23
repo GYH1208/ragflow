@@ -102,7 +102,7 @@ def normalize_chunks(rows, kb_ids, doc_ids, document=None):
     return out
 
 
-def _needs_review(question, chunks, reranked):
+def _needs_review(question, chunks, reranked, *, matched_route=False):
     if not chunks:
         return True
     # Similarity is a hint to ask Pi, never a reason to discard a source by itself.
@@ -110,6 +110,10 @@ def _needs_review(question, chunks, reranked):
     # RAGFlow exposes the reranker score in vector_similarity only when reranking is enabled.
     if 0 < (best["similarity"] or 0) < WEAK_SIMILARITY and not (reranked and (best["vector_similarity"] or 0) >= WEAK_RERANK_SCORE):
         return True
+
+    if matched_route:
+        # A validated synonym such as 补签 can answer a 补卡 query without a shared bigram.
+        return False
 
     # Unscored and high-scoring results can still be about the wrong business.
     def terms(text):
@@ -122,6 +126,106 @@ def _needs_review(question, chunks, reranked):
 
 def _query_key(text):
     return re.sub(r"\W+", "", unicodedata.normalize("NFKC", text).casefold())
+
+
+# Only trigger the extra lookup for an identifiable navigation request.
+_NAVIGATION = re.compile(r"在哪|哪儿|哪里|什么地方|哪个菜单|入口|路径|从哪|(?:怎么|怎样|如何)(?:进|打开|登录|查|提交)")
+_PUNCH = re.compile(r"补卡|补签|漏打卡|缺卡")
+_STATS = re.compile(r"次数|统计|剩余|用掉")
+_BROAD_EXIT = re.compile(r"(?:我|员工)?(?:正常|办理)?(?:离职|辞职)(?:当天|当日|后|时)?的?(?:员工)?(?:相关)?福利(?:待遇)?(?:怎么|如何|会怎么|会如何)(?:处理|办|安排|结算|算)(?:呢|啊|吗)?")
+_SETTLEMENT = re.compile(r"(?:离职|辞职)[^。\n；]{0,96}结算")
+
+
+def _navigation_topic(question):
+    q = _query_key(question)
+    if not _NAVIGATION.search(q) or re.search(r"密码|权限|账号|合同|签收|银行卡|门禁|工牌|工作证|饭卡|社保卡|医保卡|进度|审批人", q):
+        return ""
+    if _PUNCH.search(q):
+        return "补签统计" if _STATS.search(q) else "补卡"
+    if "考勤异常" in q:
+        return "考勤日历"
+    q = re.sub(r"(出差|外出)的申请", r"\1申请", q)
+    for topic in ("销假", "请假", "工资条", "出差申请", "外出申请"):
+        if topic in q:
+            return topic
+    if re.search(r"ehr(?:系统)?(?:的)?(?:登录)?(?:入口|路径|在|从|怎么|如何|哪)|(?:进入|打开|进|登录)(?:半岛)?ehr(?:系统)?$", q):
+        return "ehr"
+    return ""
+
+
+def _has_route(topic, row, question):
+    # A menu for a different task may precede the relevant policy in the same chunk.
+    desktop = bool(re.search(r"电脑|桌面端|pc端", question, re.IGNORECASE))
+    mobile = bool(re.search(r"手机|移动端", question))
+    text = re.sub(r"[ \t]+", "", row["content_with_weight"].casefold())
+    if topic == "补卡" and "补签统计" in text and "填写补签" not in text:
+        return False
+    for line in re.split(r"[。；;！？\n]", text):
+        start = re.search(r"工作台|路径[：:]|→|导航台", line)
+        if not start:
+            continue
+        if desktop != mobile:
+            if desktop and not re.search(r"电脑|pc端|桌面端", line):
+                continue
+            if mobile and re.search(r"电脑|pc端|桌面端", line):
+                continue
+        route = line[start.start() : start.start() + 160]
+        if topic == "ehr":
+            if re.search(r"工作台.{0,6}ehr(?:办公)?系统", route):
+                return True
+        elif topic == "补卡":
+            if re.search(r"(?:→|[-—]|路径[：:])(?:申请)?(?:补卡|补签)", route) and not _STATS.search(route):
+                return True
+        elif topic == "请假" and "销假" in route:
+            continue
+        elif ("我的工资" if topic == "工资条" else topic) in route:
+            return True
+    return False
+
+
+def _confirmed_indices(plan, size):
+    indices = plan.get("indices")
+    if not isinstance(indices, list) or not indices or any(type(i) is not int or not 0 <= i < size for i in indices):
+        return []
+    return list(dict.fromkeys(indices))
+
+
+def _settlement_excerpt(row):
+    # Isolate only a self-contained numbered provision. Never synthesize wording or renumber it.
+    text = row["content_with_weight"]
+    sections = re.split(r"(?m)(?=^\d+(?:\.\d+){2,}(?![\d.]))", text.strip())
+    matches = [part.strip() for part in sections if _SETTLEMENT.search(part)]
+    if len(matches) != 1 or not re.match(r"^\d+(?:\.\d+){2,}\s*(?:正常)?(?:离职|辞职)", matches[0]) or not matches[0].endswith("。"):
+        return row
+    if any(re.search(r"但|例外|另有约定|除外|前款|上述规定|不适用|另有规定", other) for other in sections):
+        return row
+    from rag.nlp import rag_tokenizer
+
+    return {**row, "content_with_weight": matches[0], "content_ltks": rag_tokenizer.tokenize(matches[0])}
+
+
+async def _partial_exit(question, chunks, attempted, retrieve, review):
+    # No deadline for a specific benefit can be inferred from the general settlement rule.
+    def supports(row):
+        text = row["content_with_weight"]
+        return _SETTLEMENT.search(text) and ("交接" in text or "办妥" in text)
+
+    # Prefer explicit guidance on general benefits over a proxy about settlement.
+    direct = [row for row in chunks if re.search(r"(?:^|[\n。]|正常)(?:离职|辞职)(?:当日|当天|时|后)?的?(?:员工)?福利(?:待遇)?(?:按|由|自|于|将|应|[:：])", row["content_with_weight"])]
+    if direct:
+        plan = await review(question, [r["content_with_weight"].strip()[:600] for r in direct[:12]], attempted.copy(), 0)
+        if plan.get("action") == "supported" and (indices := _confirmed_indices(plan, min(12, len(direct)))):
+            return ToolResult(chunks=[direct[i] for i in indices])
+
+    candidates = [row for row in chunks if supports(row)]
+    if not candidates and len(attempted) < MAX_TOOL_CALLS:
+        candidates = [row for row in await retrieve("离职 交接 费用 结算") if supports(row)]
+    if candidates:
+        candidates = [_settlement_excerpt(row) for row in candidates[:12]]
+        plan = await review("对于正常离职手续，结算涵盖哪些项目，在什么条件下由谁办理？", [r["content_with_weight"].strip()[:600] for r in candidates], attempted.copy(), 0)
+        if plan.get("action") == "supported" and (indices := _confirmed_indices(plan, len(candidates))):
+            return ToolResult(chunks=[candidates[i] for i in indices])
+    return ToolResult(answer="你想确认离职时哪一项福利的处理方式？")
 
 
 def _merge_evidence(new, previous):
@@ -166,11 +270,11 @@ async def _review_retrieval(question, chunks, attempted, *, review, exact_match,
         plan = await review(question, excerpts, attempted.copy(), remaining)
         action = plan.get("action")
         if action == "supported":
-            indices = plan.get("indices")
-            if not isinstance(indices, list) or not indices or any(type(i) is not int or not 0 <= i < len(candidates) for i in indices):
+            indices = _confirmed_indices(plan, len(candidates))
+            if not indices:
                 return missing
             # A sufficient first page may have complementary conditions outside the selected excerpts.
-            return ToolResult(chunks=[candidates[i] for i in dict.fromkeys(indices)] if supplemented else chunks)
+            return ToolResult(chunks=[candidates[i] for i in indices] if supplemented else chunks)
         if action == "retry" and remaining:
             query = plan.get("query")
             if not isinstance(query, str) or len(query) > 256 or not _query_key(query) or _query_key(query) in {_query_key(q) for q in attempted}:
@@ -251,7 +355,33 @@ async def execute_tools(call, decision, dialog, doc_ids, history, *, query="", d
             chunks = await retrieve([source["document_id"]], f"{title} {question}", target_kbs=[source["dataset_id"]])
         elif not chunks and query and query != question:
             chunks = await retrieve(doc_ids, question)
-        if review and _needs_review(question, chunks, dialog.rerank_id):
+        matched_route = False
+        reranked = dialog.rerank_id
+        topic = _navigation_topic(question) if review else ""
+        broad_exit = review is not None and _BROAD_EXIT.fullmatch(_query_key(question))
+        if review and (topic or broad_exit):
+            if chunks and exact_match and exact_match(chunks):
+                return ToolResult(chunks=chunks)
+            if broad_exit:
+                return await _partial_exit(question, chunks, attempted, lambda text: retrieve(doc_ids, text), review)
+            paths = [r for r in chunks if _has_route(topic, r, question)]
+            if not paths and len(attempted) < MAX_TOOL_CALLS:
+                # Preserve the operation and current access scope. The index may have a dedicated FAQ.
+                anchor = {"补卡": "补卡 补签", "ehr": "EHR系统"}.get(topic, topic)
+                hint = f"{anchor} 工作台 路径"
+                if _query_key(hint) not in {_query_key(q) for q in attempted}:
+                    extra = await retrieve(doc_ids, hint, rerank=False)
+                    paths = [r for r in extra if _has_route(topic, r, question)]
+                    if paths:
+                        reranked = False
+            if paths:
+                matched_route = True
+                # A compound question can still need amounts, time limits or eligibility criteria.
+                if re.search(r"还要|还需|是否|几天|多久|时限|多少|时间|期限|最晚|条件|材料|证明|审批|资格|以及|或者|和|、|工资结构|薪酬结构|还有|同时|分别|怎么计算", question):
+                    chunks = _merge_evidence(paths, chunks)[: max(1, dialog.top_n)]
+                else:
+                    chunks = paths
+        if review and _needs_review(question, chunks, reranked, matched_route=matched_route):
 
             async def read_document(filename):
                 doc, error = await _find_document(call, filename, kb_ids, doc_ids)

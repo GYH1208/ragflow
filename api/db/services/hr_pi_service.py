@@ -172,6 +172,16 @@ async def decide(messages, question, history, datasets):
         raise ValueError("Invalid Pi question")
     if decision["action"] == "export_document_catalog" and not explicit_export and not (history.export and decision.get("export_id") == history.export.get("export_id")):
         return {"action": "clarify", "question": "你需要导出完整文档目录吗？"}
+    # A self-contained attendance deadline should not inherit an overtime form
+    # from the previous exchange. Remove the stale search hints together.
+    if (
+        decision["action"] == "retrieval"
+        and "加班" in decision["question"]
+        and "加班" not in question
+        and re.fullmatch(r"(?:漏打卡|缺卡|补签|补卡)(?:申请)?(?:最晚|最迟|可以|能)?(?:可以|能)?补?(?:几天|多少天)(?:内)?(?:补签|补卡)?[？?]?", question.strip())
+        and any("加班" in m["content"] for m in active[:-1])
+    ):
+        decision = {"action": "retrieval", "turn_id": decision["turn_id"], "question": question}
     logger.info("HR Pi decision turn=%s action=%s elapsed_ms=%.1f", turn_id, decision["action"], (asyncio.get_running_loop().time() - started) * 1000)
     return decision
 
@@ -179,6 +189,9 @@ async def decide(messages, question, history, datasets):
 async def review_evidence(question, excerpts, attempted, remaining):
     # Deliberately omit history, row identifiers, metadata and the credential used by MCP.
     started = asyncio.get_running_loop().time()
+    # Mark positions on the wire only. Keep the original excerpts, stored chunks and citation IDs intact.
+    limit = min(600, 7200 // max(1, len(excerpts)))
+    numbered = [f"【片段下标 {i}】{text}"[:limit] for i, text in enumerate(excerpts)]
     plan = await _request_pi(
         {
             "turn_id": uuid.uuid4().hex,
@@ -186,7 +199,7 @@ async def review_evidence(question, excerpts, attempted, remaining):
             "history": [],
             "sources": [],
             "tools": ["ragflow_retrieval", "search_documents", "get_document_chunks"],
-            "review": {"evidence": excerpts, "attempted": [q[:512] for q in attempted], "remaining": remaining},
+            "review": {"evidence": numbered, "attempted": [q[:512] for q in attempted], "remaining": remaining},
         }
     )
     if plan.get("action") not in {"supported", "retry", "document", "insufficient"}:
