@@ -14,6 +14,7 @@ import {
 } from '@tanstack/react-table';
 
 import { Routes } from '@/routes';
+import { agentsDisabled } from '@/utils/agent-policy';
 
 import { RAGFlowAvatar } from '@/components/ragflow-avatar';
 import Spotlight from '@/components/spotlight';
@@ -45,7 +46,7 @@ import {
   parseBooleanish,
 } from './utils';
 
-const ASSET_NAMES = ['dataset', 'flow'];
+const ASSET_NAMES = agentsDisabled ? ['dataset'] : ['dataset', 'flow'];
 
 const datasetColumnHelper =
   createColumnHelper<AdminService.ListUserDatasetItem>();
@@ -306,13 +307,13 @@ function AdminUserDetail() {
       const [userDetails, userDatasets, userAgents] = await Promise.all([
         getUserDetails(id!),
         listUserDatasets(id!),
-        listUserAgents(id!),
+        agentsDisabled ? undefined : listUserAgents(id!),
       ]);
 
       return {
         detail: userDetails.data.data[0],
         datasets: userDatasets.data.data,
-        agents: userAgents.data.data,
+        agents: userAgents?.data.data,
       };
     },
     enabled: !!id,
@@ -433,11 +434,13 @@ function AdminUserDetail() {
               </ScrollArea>
             </TabsContent>
 
-            <TabsContent value="flow" className="h-0 basis-0 grow">
-              <ScrollArea className="h-full">
-                <UserAgentTable data={agents} />
-              </ScrollArea>
-            </TabsContent>
+            {!agentsDisabled && (
+              <TabsContent value="flow" className="h-0 basis-0 grow">
+                <ScrollArea className="h-full">
+                  <UserAgentTable data={agents} />
+                </ScrollArea>
+              </TabsContent>
+            )}
           </Tabs>
         </CardContent>
       </Card>

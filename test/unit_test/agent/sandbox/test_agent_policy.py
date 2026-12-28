@@ -15,6 +15,7 @@ from common import agent_policy
         "/v1/canvas/run",
         "/api/v1/admin/sandbox/config",
         "/api/v1/admin/sandbox/test",
+        "/api/v1/admin/users/<username>/agents",
     ],
 )
 def test_block_agent_routes_only_when_disabled(agent_policy_file, path):
@@ -30,6 +31,7 @@ def test_block_agent_routes_only_when_disabled(agent_policy_file, path):
         "/api/v1/datasets",
         "/api/v1/agents-other",
         "/api/v1/admin/ping",
+        "/api/v1/admin/users/<username>/datasets",
         "/api/v1/chatbots/id/completions",
         "/api/v1/agents/attachments/<attachment_id>/download",
     ],
@@ -37,6 +39,16 @@ def test_block_agent_routes_only_when_disabled(agent_policy_file, path):
 def test_non_agent_routes_still_available(agent_policy_file, path):
     agent_policy_file.touch()
     assert not agent_policy.blocks_agent_route(path)
+
+
+def test_user_policy_disables_execution_independently(agent_policy_file):
+    agent_policy.USER_DISABLE_AGENTS_FILE.touch()
+    assert agent_policy.blocks_agent_route("/v1/canvas/run")
+    with pytest.raises(PermissionError):
+        agent_policy.require_agent_execution()
+    agent_policy_file.touch()
+    agent_policy.USER_DISABLE_AGENTS_FILE.unlink()
+    assert agent_policy.agents_disabled()
 
 
 def test_local_provider_cannot_initialize_or_reuse_an_instance(agent_policy_file, tmp_path):
