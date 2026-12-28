@@ -35,6 +35,7 @@ from api.db.services.team_service import TeamMemberService
 from api.db.services.user_service import TenantService, UserTenantService
 from api.utils import health_utils
 from api.utils.crypt import decrypt
+from common.agent_policy import DISABLED_MESSAGE, agents_disabled
 from common.constants import ActiveEnum
 
 
@@ -407,6 +408,9 @@ class SettingsMgr:
     @staticmethod
     def update_by_name(name: str, value: str):
         settings = SystemSettingsService.get_by_name(name)
+        # The database may match a different spelling under its collation.
+        if agents_disabled() and any(key.strip().casefold().startswith("sandbox.") for key in (name, *(setting.name for setting in settings))):
+            raise AdminException(DISABLED_MESSAGE, 403)
         if len(settings) == 1:
             setting = settings[0]
             SettingsMgr._validate_value(name, setting.data_type, value)

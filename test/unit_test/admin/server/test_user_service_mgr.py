@@ -19,6 +19,10 @@ import types
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
+from common import agent_policy
+
 
 def _load_admin_services(monkeypatch):
     config_module = types.ModuleType("config")
@@ -30,6 +34,18 @@ def _load_admin_services(monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def test_disabled_sandbox_cannot_be_reenabled_by_general_settings(monkeypatch, tmp_path):
+    services = _load_admin_services(monkeypatch)
+    monkeypatch.setattr(agent_policy, "DISABLE_AGENTS_FILE", tmp_path / "disable-agents")
+    agent_policy.DISABLE_AGENTS_FILE.touch()
+    setting = SimpleNamespace(name="sandbox.provider_type", value="disabled", data_type="string")
+    monkeypatch.setattr(services.SystemSettingsService, "get_by_name", lambda name: [setting])
+    with pytest.raises(services.AdminException) as exc:
+        services.SettingsMgr.update_by_name("SANDBOX.PROVIDER_TYPE", "local")
+    assert exc.value.code == 403
+    assert setting.value == "disabled"
 
 
 def test_get_user_datasets_passes_active_team_ids_to_kb_service(monkeypatch):

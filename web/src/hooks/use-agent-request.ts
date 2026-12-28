@@ -32,6 +32,7 @@ import agentService, {
   updateAgentTags,
   uploadAgentFile,
 } from '@/services/agent-service';
+import { agentsDisabled } from '@/utils/agent-policy';
 import { buildMessageListWithUuid } from '@/utils/chat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useDebounce } from 'ahooks';
@@ -786,6 +787,7 @@ export const useFetchAgentList = ({
     total: number;
   }>({
     queryKey: [AgentApiAction.FetchAgentList],
+    enabled: !agentsDisabled,
     initialData: { canvas: [], total: 0 },
     gcTime: 0,
     queryFn: async () => {

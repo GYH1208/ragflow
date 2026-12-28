@@ -28,6 +28,7 @@ from typing import Dict, Any, Optional
 from api.db.services.system_settings_service import SystemSettingsService
 from agent.sandbox.providers import ProviderManager
 from agent.sandbox.providers.base import ExecutionResult, SandboxProviderConfigError
+from common.agent_policy import agents_disabled, require_agent_execution
 
 logger = logging.getLogger(__name__)
 
@@ -63,11 +64,13 @@ def _load_provider_from_settings() -> None:
     """
     global _provider_manager
 
-    if _provider_manager is None:
+    if _provider_manager is None or agents_disabled():
         return
 
     try:
         provider_type = _resolve_provider_type()
+        if provider_type == "disabled":
+            return
         config = _load_provider_config(provider_type)
 
         # Import and instantiate the provider
@@ -170,6 +173,7 @@ def execute_code(
     Raises:
         RuntimeError: If no provider is configured or execution fails
     """
+    require_agent_execution()
     provider_manager = get_provider_manager()
 
     if not provider_manager.is_configured():

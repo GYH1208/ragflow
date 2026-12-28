@@ -6,6 +6,7 @@ import { LucideHouse } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Routes } from '@/routes';
+import { agentsDisabled } from '@/utils/agent-policy';
 import { supportsCssAnchor } from '@/utils/css-support';
 
 const PathMap = {
@@ -48,7 +49,7 @@ const menuItems = [
   },
   { path: Routes.Memories, name: 'header.memories' /* icon: Cpu, */ },
   { path: Routes.Files, name: 'header.fileManager' /* icon: File, */ },
-];
+].filter(({ path }) => !agentsDisabled || path !== Routes.Agents);
 
 const GlobalNavbar = supportsCssAnchor
   ? () => {

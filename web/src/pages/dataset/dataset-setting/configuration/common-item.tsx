@@ -20,6 +20,7 @@ import { Switch } from '@/components/ui/switch';
 import { ParseType } from '@/constants/knowledge';
 import { useTranslate } from '@/hooks/common-hooks';
 import { cn } from '@/lib/utils';
+import { agentsDisabled } from '@/utils/agent-policy';
 import { history } from '@/utils/simple-history-util';
 import { t } from 'i18next';
 import { Settings } from 'lucide-react';
@@ -243,7 +244,11 @@ export function ParseTypeItem({
                     )}
                   >
                     <Radio value={ParseType.BuiltIn}>{t('builtIn')}</Radio>
-                    <Radio value={ParseType.Pipeline}>{t('manualSetup')}</Radio>
+                    {!agentsDisabled && (
+                      <Radio value={ParseType.Pipeline}>
+                        {t('manualSetup')}
+                      </Radio>
+                    )}
                   </div>
                 </Radio.Group>
               </FormControl>

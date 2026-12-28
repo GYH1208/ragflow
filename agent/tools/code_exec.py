@@ -29,6 +29,7 @@ from enum import StrEnum
 from agent.tools.base import ToolBase, ToolMeta, ToolParamBase
 from api.db.services.file_service import FileService
 from common import settings
+from common.agent_policy import require_agent_execution
 from common.connection_utils import timeout
 from common.constants import SANDBOX_ARTIFACT_BUCKET, SANDBOX_ARTIFACT_EXPIRE_DAYS
 
@@ -350,6 +351,8 @@ class CodeExec(ToolBase, ABC):
         return self._execute_code(language=lang, code=script, arguments=arguments)
 
     def _execute_code(self, language: str, code: str, arguments: dict):
+        # Check before provider selection, including the legacy HTTP fallback.
+        require_agent_execution()
         import requests
 
         if self.check_if_canceled("CodeExec execution"):

@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils';
 import { Routes } from '@/routes';
 import { getSystemVersion, logout } from '@/services/admin-service';
 
+import { agentsDisabled } from '@/utils/agent-policy';
 import authorizationUtil from '@/utils/authorization-util';
 
 import ThemeSwitch from '../../../components/theme-switch';
@@ -52,11 +53,15 @@ const AdminNavigationLayout = () => {
         name: t('admin.workbuddy.centerAccess'),
         icon: <LucideUserCog className="size-[1em]" />,
       },
-      {
-        path: Routes.AdminSandboxSettings,
-        name: t('admin.sandboxSettings'),
-        icon: <LucideZap className="size-[1em]" />,
-      },
+      ...(agentsDisabled
+        ? []
+        : [
+            {
+              path: Routes.AdminSandboxSettings,
+              name: t('admin.sandboxSettings'),
+              icon: <LucideZap className="size-[1em]" />,
+            },
+          ]),
       ...(IS_ENTERPRISE
         ? [
             {

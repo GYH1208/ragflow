@@ -23,6 +23,7 @@ from pathlib import Path
 from quart import Blueprint, Quart, request, g, current_app, session, jsonify
 from itsdangerous.url_safe import URLSafeTimedSerializer as Serializer
 from quart_cors import cors
+from common.agent_policy import DISABLED_MESSAGE, blocks_agent_route
 from common.constants import StatusEnum, RetCode
 from api.db import APIKeyLastResult, APIKeyType
 from api.db.db_models import close_connection, APIToken
@@ -72,6 +73,13 @@ QuartSchema(app)
 app.url_map.strict_slashes = False
 app.json_encoder = CustomJSONEncoder
 app.errorhandler(Exception)(server_error_response)
+
+
+@app.before_request
+async def enforce_agent_policy():
+    rule = request.url_rule
+    if blocks_agent_route(rule.rule if rule else request.path):
+        return get_json_result(code=RetCode.FORBIDDEN, message=DISABLED_MESSAGE), 403
 
 
 async def _classify_api_key_result(response):

@@ -7,6 +7,7 @@ import {
 } from 'react-router';
 import FallbackComponent from './components/fallback-component';
 import { IS_ENTERPRISE } from './pages/admin/utils';
+import { agentsDisabled } from './utils/agent-policy';
 import authorizationUtil from './utils/authorization-util';
 
 export enum Routes {
@@ -422,8 +423,21 @@ const routeConfigOptions = [
   } satisfies LazyRouteConfig,
 ];
 
-const wrapRoutes = (routes: LazyRouteConfig[]): RouteObject[] =>
-  routes.map((item) => {
+const agentPaths = new Set<string>([
+  Routes.Agent,
+  Routes.AgentShare,
+  Routes.AgentList,
+  Routes.Agents,
+  Routes.AgentTemplates,
+  `${Routes.AgentLogPage}/:id`,
+  Routes.AdminSandboxSettings,
+]);
+
+const wrapRoutes = (routes: LazyRouteConfig[]): RouteObject[] => {
+  const visible = agentsDisabled
+    ? routes.filter(({ path }) => !path || !agentPaths.has(path))
+    : routes;
+  return visible.map((item) => {
     const { Component, children, ...rest } = item;
     const next: RouteObject = { ...rest, errorElement: <FallbackComponent /> };
     if (Component) {
@@ -434,6 +448,7 @@ const wrapRoutes = (routes: LazyRouteConfig[]): RouteObject[] =>
     }
     return next;
   });
+};
 
 const routeConfig = wrapRoutes(routeConfigOptions);
 

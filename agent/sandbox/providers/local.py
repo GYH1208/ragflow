@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from agent.sandbox.result_protocol import build_javascript_wrapper, build_python_wrapper, extract_structured_result
+from common.agent_policy import agents_disabled, require_agent_execution
 from .base import ExecutionResult, SandboxInstance, SandboxProvider, SandboxProviderConfigError
 
 
@@ -53,8 +54,8 @@ class LocalProvider(SandboxProvider):
     """
     Execute code as a local child process.
 
-    This provider is intentionally gated by SANDBOX_LOCAL_ENABLED because it is
-    not a sandbox boundary. Use a low-privilege runtime account.
+    The child runs with the service account's privileges. Host policy applies
+    to both new and previously initialized instances.
     """
 
     def __init__(self):
@@ -70,6 +71,7 @@ class LocalProvider(SandboxProvider):
         self._instances: dict[str, Path] = {}
 
     def initialize(self, config: Dict[str, Any]) -> bool:
+        require_agent_execution()
         self.python_bin = str(config.get("python_bin", "python3"))
         self.node_bin = str(config.get("node_bin", "node"))
         self.work_dir = Path(str(config.get("work_dir", "/tmp/ragflow-codeexec"))).resolve()
@@ -85,6 +87,7 @@ class LocalProvider(SandboxProvider):
         return True
 
     def create_instance(self, template: str = "python") -> SandboxInstance:
+        require_agent_execution()
         if not self._initialized:
             raise RuntimeError("Provider not initialized. Call initialize() first.")
 
@@ -110,6 +113,7 @@ class LocalProvider(SandboxProvider):
         timeout: int = 10,
         arguments: Optional[Dict[str, Any]] = None,
     ) -> ExecutionResult:
+        require_agent_execution()
         if not self._initialized:
             raise RuntimeError("Provider not initialized. Call initialize() first.")
 
@@ -177,7 +181,7 @@ class LocalProvider(SandboxProvider):
         return True
 
     def health_check(self) -> bool:
-        return self._initialized and self.work_dir.exists() and os.access(self.work_dir, os.W_OK)
+        return not agents_disabled() and self._initialized and self.work_dir.exists() and os.access(self.work_dir, os.W_OK)
 
     def get_supported_languages(self) -> List[str]:
         return ["python", "javascript", "nodejs"]

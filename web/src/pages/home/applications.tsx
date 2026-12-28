@@ -4,6 +4,7 @@ import { EmptyAppCard } from '@/components/empty/empty';
 import { HomeIcon } from '@/components/svg-icon';
 import { Segmented, SegmentedValue } from '@/components/ui/segmented';
 import { Routes } from '@/routes';
+import { agentsDisabled } from '@/utils/agent-policy';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -49,7 +50,9 @@ export function Applications() {
     () => [
       { value: Routes.Chats, label: t('header.chat') },
       { value: Routes.Searches, label: t('header.search') },
-      { value: Routes.Agents, label: t('header.flow') },
+      ...(agentsDisabled
+        ? []
+        : [{ value: Routes.Agents, label: t('header.flow') }]),
       { value: Routes.Memories, label: t('header.memories') },
     ],
     [t],

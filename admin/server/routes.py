@@ -18,6 +18,7 @@ import secrets
 import logging
 from typing import Any
 
+from common.agent_policy import DISABLED_MESSAGE, blocks_agent_route
 from common.time_utils import current_timestamp, datetime_format
 from datetime import datetime
 from flask import Blueprint, Response, request
@@ -33,6 +34,13 @@ from api.utils.api_utils import generate_confirmation_token
 from common.log_utils import get_log_levels, set_log_level
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/v1/admin")
+
+
+@admin_bp.before_request
+def enforce_agent_policy():
+    rule = request.url_rule
+    if blocks_agent_route(rule.rule if rule else request.path):
+        return {"code": 403, "message": DISABLED_MESSAGE, "data": None}, 403
 
 
 @admin_bp.route("/ping", methods=["GET"])
@@ -432,6 +440,8 @@ def set_variable():
         SettingsMgr.update_by_name(var_name, var_value)
         return success_response(None, "Set variable successfully")
     except AdminException as e:
+        if e.code == 403:
+            return {"code": 403, "message": str(e), "data": None}, 403
         return error_response(str(e), 400)
     except Exception as e:
         return error_response(str(e), 500)
