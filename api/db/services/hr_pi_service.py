@@ -16,6 +16,9 @@ from rag.prompts.multiturn import select_active_messages, select_refinement_mess
 
 logger = logging.getLogger(__name__)
 
+PI_HISTORY_TOKEN_BUDGET = 4096
+PI_MESSAGE_MAX_CHARS = 8192
+
 
 def is_target(dialog):
     tenant = os.getenv("HR_PI_TENANT_ID")
@@ -146,10 +149,21 @@ async def _request_pi(payload):
     return decision
 
 
+def _decision_history(messages):
+    # Count the current question against the budget, but send it separately.
+    recent = select_refinement_messages(select_active_messages(messages), token_budget=PI_HISTORY_TOKEN_BUDGET)[:-1]
+    # The Pi protocol also limits individual messages. Keep a contiguous suffix
+    # so an oversized answer cannot invalidate the request or bridge two topics.
+    for index in reversed(range(len(recent))):
+        if len(recent[index]["content"]) > PI_MESSAGE_MAX_CHARS:
+            return recent[index + 1 :]
+    return recent
+
+
 async def decide(messages, question, history, datasets):
     started = asyncio.get_running_loop().time()
     turn_id = uuid.uuid4().hex
-    active = select_refinement_messages(select_active_messages(messages))
+    recent = _decision_history(messages)
     sources = [
         {"dataset_id": c["dataset_id"], "document_id": c["document_id"], "chunk_id": c["id"], "document_name": c.get("document_name") or "", "has_image": bool(c.get("image_id"))}
         for c in history.chunks
@@ -158,7 +172,7 @@ async def decide(messages, question, history, datasets):
     payload = {
         "turn_id": turn_id,
         "question": question,
-        "history": active[:-1],
+        "history": recent,
         "sources": sources,
         "tools": list(TOOLS),
         "datasets": [{"dataset_id": k, "name": v} for k, v in datasets.items()],
@@ -168,7 +182,7 @@ async def decide(messages, question, history, datasets):
     decision = await _request_pi(payload)
     if decision.get("action") not in {*TOOLS[1:], "retrieval", "clarify"}:
         raise ValueError("Invalid Pi decision")
-    if not isinstance(decision.get("question"), str) or not 0 < len(decision["question"].strip()) <= 8192:
+    if not isinstance(decision.get("question"), str) or not 0 < len(decision["question"].strip()) <= PI_MESSAGE_MAX_CHARS:
         raise ValueError("Invalid Pi question")
     if decision["action"] == "export_document_catalog" and not explicit_export and not (history.export and decision.get("export_id") == history.export.get("export_id")):
         return {"action": "clarify", "question": "你需要导出完整文档目录吗？"}
@@ -179,7 +193,7 @@ async def decide(messages, question, history, datasets):
         and "加班" in decision["question"]
         and "加班" not in question
         and re.fullmatch(r"(?:漏打卡|缺卡|补签|补卡)(?:申请)?(?:最晚|最迟|可以|能)?(?:可以|能)?补?(?:几天|多少天)(?:内)?(?:补签|补卡)?[？?]?", question.strip())
-        and any("加班" in m["content"] for m in active[:-1])
+        and any("加班" in m["content"] for m in recent)
     ):
         decision = {"action": "retrieval", "turn_id": decision["turn_id"], "question": question}
     logger.info("HR Pi decision turn=%s action=%s elapsed_ms=%.1f", turn_id, decision["action"], (asyncio.get_running_loop().time() - started) * 1000)

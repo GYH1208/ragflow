@@ -1,6 +1,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -64,6 +65,47 @@ def test_actor_projection_never_inherits_unattributed_or_other_speaker():
     ]
     assert [m["content"] for m in pi.actor_messages(messages, "b")] == ["meal", "allowed"]
     assert pi.actor_messages(messages, "") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("overflow", [False, True])
+async def test_pi_decision_uses_4096_tokens_including_current_question(monkeypatch, overflow):
+    from rag.prompts import multiturn
+
+    monkeypatch.setattr(multiturn, "num_tokens_from_string", len)
+    first = {"role": "user", "content": "补卡"}
+    question = "怎么申请"
+    answer = {"role": "assistant", "content": "答" * (4096 - len(first["content"]) - len(question) + int(overflow))}
+    messages = [first, answer, {"role": "user", "content": question}]
+    request = AsyncMock(return_value={"action": "retrieval", "question": question})
+    monkeypatch.setattr(pi, "_request_pi", request)
+
+    await pi.decide(messages, question, pi.PiHistory(), {})
+
+    payload = request.await_args.args[0]
+    assert payload["question"] == question
+    assert payload["history"] == ([answer] if overflow else [first, answer])
+    assert multiturn.select_refinement_messages(messages) == messages[-1:]
+
+
+@pytest.mark.asyncio
+async def test_pi_history_keeps_recent_messages_after_an_oversized_entry(monkeypatch):
+    from rag.prompts import multiturn
+
+    monkeypatch.setattr(multiturn, "num_tokens_from_string", lambda text: 1)
+    messages = [
+        {"role": "user", "content": "旧问题"},
+        {"role": "assistant", "content": "a" * 8193},
+        {"role": "user", "content": "补卡"},
+        {"role": "assistant", "content": "在 EHR 申请"},
+        {"role": "user", "content": "入口在哪？"},
+    ]
+    request = AsyncMock(return_value={"action": "retrieval", "question": "补卡入口在哪？"})
+    monkeypatch.setattr(pi, "_request_pi", request)
+
+    await pi.decide(messages, messages[-1]["content"], pi.PiHistory(), {})
+
+    assert request.await_args.args[0]["history"] == messages[2:-1]
 
 
 def test_references_selected_only_from_active_branch():
