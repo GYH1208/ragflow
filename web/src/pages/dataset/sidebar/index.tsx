@@ -22,6 +22,7 @@ import { formatPureDate } from '@/utils/date';
 
 import { IDataset } from '@/interfaces/database/dataset';
 import { useParams } from 'react-router';
+import { canConfigureDataset } from '../configuration-access';
 
 type PropType = {
   refreshCount?: number;
@@ -34,7 +35,7 @@ export function SideBar({ dataset: data }: PropType) {
   const { data: routerData } = useFetchKnowledgeGraph();
   const { data: userInfo } = useFetchUserInfo();
   const { t } = useTranslation();
-  const isOwner = data.tenant_id === userInfo?.id;
+  const canConfigure = canConfigureDataset(data, userInfo?.id);
 
   const items = useMemo(() => {
     const list = [
@@ -55,7 +56,7 @@ export function SideBar({ dataset: data }: PropType) {
       },
     ];
 
-    if (isOwner) {
+    if (canConfigure) {
       list.push({
         icon: <LucideSettings className="size-[1em]" />,
         label: t(`knowledgeDetails.configuration`),
@@ -72,7 +73,7 @@ export function SideBar({ dataset: data }: PropType) {
     }
 
     return list;
-  }, [t, routerData, isOwner]);
+  }, [t, routerData, canConfigure]);
 
   return (
     <aside className="relative flex w-full shrink-0 flex-col border-b border-border-button lg:w-64 lg:border-b-0">

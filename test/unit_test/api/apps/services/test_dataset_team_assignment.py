@@ -153,6 +153,7 @@ def _stub_update(
         return 1
 
     monkeypatch.setattr(UserService, "is_admin", lambda _user_id: admin)
+    monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda _user_id: [])
     monkeypatch.setattr(
         TeamService,
         "get_owned_team",
@@ -179,7 +180,7 @@ def _stub_update(
     monkeypatch.setattr(
         KnowledgebaseService,
         "get_or_none",
-        lambda **kwargs: dataset if kwargs.get("id") == dataset.id and kwargs.get("tenant_id") == dataset.tenant_id else None,
+        lambda **kwargs: dataset if kwargs.get("id") == dataset.id and kwargs.get("tenant_id", dataset.tenant_id) == dataset.tenant_id else None,
     )
     monkeypatch.setattr(KnowledgebaseService, "update_by_id", update_by_id)
     monkeypatch.setattr(KnowledgebaseService, "update_by_id_in_transaction", update_by_id)
@@ -561,7 +562,7 @@ async def test_update_never_changes_dataset_owner_from_ext(monkeypatch):
     assert updates == []
 
 
-async def test_team_member_cannot_update_dataset_core_configuration(monkeypatch):
+async def test_nonmember_cannot_update_dataset_configuration(monkeypatch):
     dataset = _dataset(owner_id="owner-1", permission=TenantPermission.TEAM.value, team_id="team-1")
     updates, _ = _stub_update(monkeypatch, dataset, admin=False)
 
@@ -693,11 +694,11 @@ def test_shared_retrieval_only_exposes_authorized_model_names(monkeypatch):
     from api.apps.services import models_api_service
 
     kb = _shared_retrieval_fixture(monkeypatch)
-    ok, models = models_api_service.list_dataset_rerank_models("member", kb.id)
+    ok, models = models_api_service.list_dataset_models("member", kb.id, "rerank")
     assert ok and models == [{"name": "qwen3-rerank", "model_type": ["rerank"], "provider_name": "Tongyi-Qianwen", "instance_name": "Qwen"}]
-    assert not models_api_service.list_dataset_rerank_models("outsider", kb.id)[0]
+    assert not models_api_service.list_dataset_models("outsider", kb.id, "rerank")[0]
     kb.permission = "me"
-    assert not models_api_service.list_dataset_rerank_models("member", kb.id)[0]
+    assert not models_api_service.list_dataset_models("member", kb.id, "rerank")[0]
 
 
 @pytest.mark.asyncio

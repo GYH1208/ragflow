@@ -123,16 +123,16 @@ const owner = {
   update_time: 1787884800000,
 };
 
-function renderSidebar(userId: string) {
+function renderSidebar(userId: string, overrides = {}) {
   useFetchUserInfoMock.mockReturnValue({
     data: { ...owner, id: userId },
     loading: false,
   });
 
-  return render(<SideBar dataset={dataset as any} />);
+  return render(<SideBar dataset={{ ...dataset, ...overrides } as any} />);
 }
 
-describe('dataset owner-only configuration navigation', () => {
+describe('dataset configuration navigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -143,11 +143,22 @@ describe('dataset owner-only configuration navigation', () => {
     expect(screen.getByRole('link', { name: '配置' })).toBeInTheDocument();
   });
 
-  it('hides the configuration entry from a non-owner team member', () => {
+  it('links members of the assigned team to the full settings form', () => {
     renderSidebar('member-1');
-
-    expect(
-      screen.queryByRole('link', { name: '配置' }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '配置' })).toHaveAttribute(
+      'href',
+      '/dataset/configuration/kb-1',
+    );
   });
+
+  it.each([{ permission: 'me' }, { team_id: null }])(
+    'hides settings for an unshared dataset %o',
+    (overrides) => {
+      renderSidebar('member-1', overrides);
+
+      expect(
+        screen.queryByRole('link', { name: '配置' }),
+      ).not.toBeInTheDocument();
+    },
+  );
 });

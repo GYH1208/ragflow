@@ -93,6 +93,17 @@ class TeamMemberService(CommonService):
     model = TeamMember
 
     @classmethod
+    def get_active_for_update(cls, team_id: str, user_id: str) -> TeamMember | None:
+        """Keep membership valid until the dataset update commits."""
+        query = cls.model.select().where(
+            cls.model.team_id == team_id,
+            cls.model.user_id == user_id,
+            cls.model.state == TeamMemberState.ACTIVE.value,
+            cls.model.status == StatusEnum.VALID.value,
+        )
+        return select_for_update(query).get_or_none()
+
+    @classmethod
     @DB.connection_context()
     def active_team_ids(cls, user_id: str) -> list[str]:
         teams = (

@@ -23,7 +23,7 @@ import {
 } from '@/interfaces/request/llm';
 import llmService from '@/services/llm-service';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { buildModelValue, parseModelValue } from '@/utils/llm-util';
@@ -99,10 +99,17 @@ export const useFetchAddedProviders = () => {
   return { data, loading };
 };
 
+export const DatasetModelContext = createContext<string | undefined>(undefined);
+
 export const useFetchAllAddedModels = (
   modelType?: string,
   datasetId?: string,
 ) => {
+  const settingsDatasetId = useContext(DatasetModelContext);
+  if (settingsDatasetId && !datasetId && !modelType) {
+    datasetId = settingsDatasetId;
+    modelType = 'configuration';
+  }
   const { data, isFetching: loading } = useQuery<IAddedModel[]>({
     queryKey: datasetId
       ? [...LlmKeys.allModels(modelType), datasetId]

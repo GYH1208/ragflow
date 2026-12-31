@@ -51,7 +51,11 @@ export function GeneralSavingButton() {
   );
 }
 
-export function SavingButton() {
+export function SavingButton({
+  canManageSharing,
+}: {
+  canManageSharing: boolean;
+}) {
   const { saveKnowledgeConfiguration, loading: submitLoading } =
     useUpdateKnowledge();
   const form = useFormContext();
@@ -72,7 +76,7 @@ export function SavingButton() {
             }
             if (beValid) {
               form.handleSubmit(async (originalValues) => {
-                const values = originalValues;
+                const { permission, team_id, ...values } = originalValues;
                 if (originalValues.parse_type === ParseType.BuiltIn) {
                   values.pipeline_id = null;
                 } else {
@@ -82,7 +86,9 @@ export function SavingButton() {
                 await saveKnowledgeConfiguration({
                   kb_id,
                   ...values,
-                  ...normalizeTeamPermission(values.permission, values.team_id),
+                  ...(canManageSharing
+                    ? normalizeTeamPermission(permission, team_id)
+                    : {}),
                   parser_config: {
                     ...values.parser_config,
                     image_table_context_window:

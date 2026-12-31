@@ -18,7 +18,11 @@ import { TagItems } from './components/tag-item';
 import { EmbeddingModelItem } from './configuration/common-item';
 import { PermissionFormField } from './permission-form-field';
 
-export function GeneralForm() {
+export function GeneralForm({
+  canManageSharing,
+}: {
+  canManageSharing: boolean;
+}) {
   const form = useFormContext();
   const { t } = useTranslation();
 
@@ -123,7 +127,7 @@ export function GeneralForm() {
           );
         }}
       />
-      <PermissionFormField></PermissionFormField>
+      {canManageSharing && <PermissionFormField />}
       <EmbeddingModelItem isEdit={true}></EmbeddingModelItem>
       <PageRankFormField></PageRankFormField>
 

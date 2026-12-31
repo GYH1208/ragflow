@@ -316,7 +316,7 @@ def list_tenant_added_models(tenant_id: str, model_type_filter: str=None):
     return _list_configured_models(tenant_id, model_type_filter)
 
 
-def list_dataset_rerank_models(user_id: str, dataset_id: str):
+def list_dataset_models(user_id: str, dataset_id: str, purpose: str):
     """Only expose model selection fields for a dataset the caller can read."""
     from api.db.services.knowledgebase_service import KnowledgebaseService
     from api.db.services.team_service import TeamAuthorizationService
@@ -324,19 +324,29 @@ def list_dataset_rerank_models(user_id: str, dataset_id: str):
     found, kb = KnowledgebaseService.get_by_id(dataset_id)
     if not found or not TeamAuthorizationService.can_access_kb(user_id, kb):
         return False, "Dataset unavailable or access denied."
-    return True, configured_rerank_models(kb.tenant_id)
+    if purpose == "rerank":
+        return True, configured_rerank_models(kb.tenant_id)
+    if purpose != "configuration":
+        return False, "Unknown dataset model selection."
+    allowed = {LLMType.EMBEDDING.value, LLMType.CHAT.value, LLMType.IMAGE2TEXT.value, LLMType.OCR.value, LLMType.SPEECH2TEXT.value}
+    _, models = _list_configured_models(kb.tenant_id, None, active_only=True)
+    return True, _dataset_model_options(models, allowed)
 
 
 def configured_rerank_models(owner_id: str) -> list[dict]:
     _, models = _list_configured_models(owner_id, LLMType.RERANK.value, active_only=True)
+    return _dataset_model_options(models, {LLMType.RERANK.value})
+
+
+def _dataset_model_options(models: list[dict], allowed: set[str]) -> list[dict]:
     return [
         {
             "name": model["name"],
             "instance_name": model["instance_name"],
             "provider_name": model["provider_name"],
-            "model_type": [LLMType.RERANK.value],
+            "model_type": sorted(types),
         }
-        for model in models if LLMType.RERANK.value in model["model_type"]
+        for model in models if (types := allowed.intersection(model["model_type"]))
     ]
 
 

@@ -25,7 +25,7 @@ from peewee import IntegrityError
 from api.db import TenantPermission
 from api.db.db_models import DB, File
 from api.db.joint_services.tenant_model_service import get_model_config_from_provider_instance
-from api.db.services.connector_service import Connector2KbService
+from api.db.services.connector_service import Connector2KbService, ConnectorService
 from api.db.services.document_service import DocumentService, queue_raptor_o_graphrag_tasks
 from api.db.services.file2document_service import File2DocumentService
 from api.db.services.file_service import FileService
@@ -37,6 +37,14 @@ from api.db.services.user_service import TenantService, UserService, UserTenantS
 from api.utils.api_utils import deep_merge, get_parser_config, remap_dictionary_keys, verify_embedding_availability
 from common import settings
 from common.constants import PAGERANK_FLD, FileSource, StatusEnum
+
+# Only fields from the configuration form. Ownership, sharing, lifecycle
+# fields and arbitrary top-level extension keys are never delegated.
+_MEMBER_SETTINGS = {
+    "name", "avatar", "description", "language", "embd_id", "pagerank",
+    "parse_type", "parser_id", "pipeline_id", "parser_config", "auto_metadata_config",
+    "connectors", "similarity_threshold", "vector_similarity_weight",
+}
 
 _VALID_INDEX_TYPES = {"graph", "raptor", "mindmap"}
 
@@ -100,13 +108,15 @@ def _update_dataset_with_locked_assignment(
                 if FileService.lock_tenant_file_tree_in_transaction(snapshot.tenant_id) is None:
                     return False, "Cannot find the tenant that owns the dataset."
             if not _lock_owned_assignment_teams(
-                actor_id,
+                snapshot.tenant_id,
                 snapshot.team_id if snapshot.permission == TenantPermission.TEAM.value else None,
                 target_team_id if target_permission == TenantPermission.TEAM.value else None,
             ):
                 return False, "The team and dataset must have the same owner."
 
-            locked_kb = KnowledgebaseService.get_owned_for_update(snapshot.id, actor_id)
+            if actor_id != snapshot.tenant_id and TeamMemberService.get_active_for_update(snapshot.team_id, actor_id) is None:
+                return False, f"User '{actor_id}' lacks permission for dataset '{snapshot.id}'"
+            locked_kb = KnowledgebaseService.get_owned_for_update(snapshot.id, snapshot.tenant_id)
             if locked_kb is None:
                 return False, f"User '{actor_id}' lacks permission for dataset '{snapshot.id}'"
             if "name" in values and locked_kb.name != snapshot.name:
@@ -470,9 +480,30 @@ async def update_dataset(tenant_id: str, dataset_id: str, req: dict):
     if not req:
         return False, "No properties were modified"
 
-    kb = KnowledgebaseService.get_or_none(id=dataset_id, tenant_id=tenant_id)
-    if kb is None:
+    kb = KnowledgebaseService.get_or_none(id=dataset_id, status=StatusEnum.VALID.value)
+    if kb is None or (kb.tenant_id != tenant_id and not TeamAuthorizationService.can_access_kb(tenant_id, kb)):
         return False, f"User '{tenant_id}' lacks permission for dataset '{dataset_id}'"
+
+    is_member = kb.tenant_id != tenant_id
+    if is_member:
+        if req.get("ext") or set(req) - _MEMBER_SETTINGS - {"ext"}:
+            return False, "Only the owner can change dataset ownership or sharing."
+        if req.get("pipeline_id") and req["pipeline_id"] != kb.pipeline_id:
+            from api.db.services.canvas_service import UserCanvasService
+
+            if not UserCanvasService.accessible(req["pipeline_id"], tenant_id):
+                return False, "Pipeline unavailable or access denied."
+        if req.get("connectors"):
+            linked = {item["id"] for item in Connector2KbService.list_connectors(kb.id)}
+            for item in req["connectors"]:
+                connector_id = item.get("id")
+                if not connector_id:
+                    return False, "Connector ID is required."
+                if connector_id not in linked and not (
+                    ConnectorService.get_or_none(id=connector_id, tenant_id=kb.tenant_id)
+                    and ConnectorService.accessible(connector_id, tenant_id)
+                ):
+                    return False, "Connector unavailable or access denied."
 
     if "category_id" in req:
         ok, category_or_error = validate_category_assignment(tenant_id, kb.tenant_id, req["category_id"])
@@ -549,6 +580,11 @@ async def update_dataset(tenant_id: str, dataset_id: str, req: dict):
         parser_config = req["parser_config"]
         req_ext_fields = parser_config.pop("ext", {})
         parser_config.update(req_ext_fields)
+        if is_member and "tag_kb_ids" in parser_config:
+            existing_tags = set(kb.parser_config.get("tag_kb_ids") or [])
+            for tag_id in parser_config["tag_kb_ids"] or []:
+                if tag_id not in existing_tags and not KnowledgebaseService.accessible(tag_id, tenant_id):
+                    return False, "Tag dataset unavailable or access denied."
         req["parser_config"] = deep_merge(kb.parser_config, parser_config)
 
     if (chunk_method := req.get("parser_id")) and chunk_method != kb.parser_id:
@@ -562,34 +598,25 @@ async def update_dataset(tenant_id: str, dataset_id: str, req: dict):
         req["pipeline_id"] = ""
 
     if "name" in req and req["name"].lower() != kb.name.lower():
-        exists = KnowledgebaseService.get_or_none(name=req["name"], tenant_id=tenant_id, status=StatusEnum.VALID.value)
+        exists = KnowledgebaseService.get_or_none(name=req["name"], tenant_id=kb.tenant_id, status=StatusEnum.VALID.value)
         if exists:
             return False, f"Dataset name '{req['name']}' already exists"
 
     if "embd_id" in req:
         if not req["embd_id"]:
             req["embd_id"] = kb.embd_id
-        ok, err = verify_embedding_availability(req["embd_id"], tenant_id)
+        ok, err = verify_embedding_availability(req["embd_id"], kb.tenant_id)
         if not ok:
             return False, err
 
-    if "pagerank" in req and req["pagerank"] != kb.pagerank:
-        if os.environ.get("DOC_ENGINE", "elasticsearch") == "infinity":
-            return False, "'pagerank' can only be set when doc_engine is elasticsearch"
+    rank_changed = "pagerank" in req and req["pagerank"] != kb.pagerank
+    if rank_changed and os.environ.get("DOC_ENGINE", "elasticsearch") == "infinity":
+        return False, "'pagerank' can only be set when doc_engine is elasticsearch"
 
-        if req["pagerank"] > 0:
-            from rag.nlp import search
-
-            settings.docStoreConn.update({"kb_id": kb.id}, {PAGERANK_FLD: req["pagerank"]}, search.index_name(kb.tenant_id), kb.id)
-        else:
-            # Elasticsearch requires PAGERANK_FLD be non-zero!
-            from rag.nlp import search
-
-            settings.docStoreConn.update({"exists": PAGERANK_FLD}, {"remove": PAGERANK_FLD}, search.index_name(kb.tenant_id), kb.id)
     if "parse_type" in req:
         del req["parse_type"]
 
-    if assignment_touched:
+    if assignment_touched or is_member:
         updated, update_error = _update_dataset_with_locked_assignment(
             tenant_id,
             kb,
@@ -610,12 +637,23 @@ async def update_dataset(tenant_id: str, dataset_id: str, req: dict):
     elif not KnowledgebaseService.update_by_id(kb.id, req):
         return False, "Update dataset error.(Database error)"
 
+    if rank_changed:
+        if req["pagerank"] > 0:
+            from rag.nlp import search
+
+            settings.docStoreConn.update({"kb_id": kb.id}, {PAGERANK_FLD: req["pagerank"]}, search.index_name(kb.tenant_id), kb.id)
+        else:
+            # Elasticsearch requires PAGERANK_FLD be non-zero!
+            from rag.nlp import search
+
+            settings.docStoreConn.update({"exists": PAGERANK_FLD}, {"remove": PAGERANK_FLD}, search.index_name(kb.tenant_id), kb.id)
+
     ok, k = KnowledgebaseService.get_by_id(kb.id)
     if not ok:
         return False, "Dataset updated failed"
 
     if connectors_provided:
-        errors = Connector2KbService.link_connectors(kb.id, [conn for conn in connectors], tenant_id)
+        errors = Connector2KbService.link_connectors(kb.id, connectors, kb.tenant_id)
         if errors:
             logging.error("Link KB errors: %s", errors)
 
@@ -1496,7 +1534,7 @@ def check_embedding(dataset_id: str, tenant_id: str, req: dict):
 
     logging.info("check_embedding: dataset=%s tenant=%s embd_id=%s", dataset_id, tenant_id, embd_id)
 
-    ok, err = verify_embedding_availability(embd_id, tenant_id)
+    ok, err = verify_embedding_availability(embd_id, kb.tenant_id)
     if not ok:
         return False, err
 

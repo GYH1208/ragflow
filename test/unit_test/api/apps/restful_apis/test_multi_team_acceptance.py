@@ -229,11 +229,65 @@ def test_team_rerank_list_respects_owner_and_membership_changes(multi_team_harne
         {"llm_name": "qwen3-rerank", "model_type": "rerank"}, {"llm_name": "chat", "model_type": "chat"}
     ]}])
     expected = [{"name": "qwen3-rerank", "instance_name": "Qwen", "provider_name": provider.provider_name, "model_type": ["rerank"]}]
-    assert models.list_dataset_rerank_models("alice", "shared") == (True, expected)
-    assert models.list_dataset_rerank_models("admin-1", "shared") == (True, expected)
-    assert not models.list_dataset_rerank_models("bob", "shared")[0]
+    assert models.list_dataset_models("alice", "shared", "rerank") == (True, expected)
+    assert models.list_dataset_models("admin-1", "shared", "rerank") == (True, expected)
+    assert not models.list_dataset_models("bob", "shared", "rerank")[0]
+    ok, choices = models.list_dataset_models("alice", "shared", "configuration")
+    assert ok and {"name": "chat", "instance_name": "Qwen", "provider_name": provider.provider_name, "model_type": ["chat"]} in choices
+    assert all(set(item) == {"name", "instance_name", "provider_name", "model_type"} and "rerank" not in item["model_type"] for item in choices)
+    assert not models.list_dataset_models("bob", "shared", "configuration")[0]
     assert not asyncio.run(update_dataset("alice", "shared", {"permission": "me"}))[0]
     instance.status = "inactive"
-    assert models.list_dataset_rerank_models("alice", "shared") == (True, [])
+    assert models.list_dataset_models("alice", "shared", "rerank") == (True, [])
     membership.delete_instance()
-    assert not models.list_dataset_rerank_models("alice", "shared")[0]
+    assert not models.list_dataset_models("alice", "shared", "rerank")[0]
+
+
+def test_team_member_can_save_configuration_but_not_reassign_dataset(multi_team_harness, monkeypatch):
+    h = multi_team_harness
+    h.create_team("team-1", "Team", owner="admin-1")
+    membership = h.add_active_member("team-1", "alice")
+    h.create_private_dataset("shared", owner="admin-1")
+
+    def save(values, actor="alice"):
+        return asyncio.run(update_dataset(actor, "shared", values))[0]
+
+    assert not save({"description": "private"})
+    assert h.assign_dataset("shared", "team-1", owner="admin-1")[0]
+    assert not save({"description": "outsider"}, "bob")
+    monkeypatch.setattr(dataset_api_service.FileService, "lock_tenant_file_tree_in_transaction", lambda owner: owner if owner == "admin-1" else None)
+    renamed = []
+    monkeypatch.setattr(dataset_api_service.FileService, "rename_kb_root_in_transaction", lambda *args: renamed.append(args))
+    monkeypatch.setattr(dataset_api_service, "verify_embedding_availability", lambda model, owner: (owner == "admin-1", "wrong owner"))
+    assert save({
+        "name": "Renamed", "language": "Chinese", "description": "shared settings", "avatar": None,
+        "embd_id": "text-embedding-v4@Qwen@Tongyi-Qianwen", "pagerank": 0, "connectors": [],
+        "parser_id": "naive", "parse_type": 1, "pipeline_id": None,
+        "parser_config": {"chunk_token_num": 256, "ext": {"auto_keywords": 3}},
+    })
+    assert renamed == [("admin-1", "shared", "Renamed")]
+    saved = h.dataset("shared")
+    assert (saved.name, saved.description, saved.language) == ("Renamed", "shared settings", "Chinese")
+    assert saved.parser_config["chunk_token_num"] == 256 and saved.parser_config["auto_keywords"] == 3
+    for field, value in [
+        ("team_id", None), ("permission", "me"), ("tenant_id", "alice"),
+        ("created_by", "alice"), ("status", "0"), ("id", "another"), ("team_id", "other"),
+    ]:
+        assert not save({"name": "bad", field: value})
+        assert not save({"name": "bad", "ext": {field: value}})
+    saved = h.dataset("shared")
+    assert (saved.tenant_id, saved.created_by, saved.permission, saved.team_id) == ("admin-1", "admin-1", "team", "team-1")
+    membership.delete_instance()
+    assert not save({"name": "revoked"})
+    assert h.dataset("shared").name == "Renamed"
+
+
+def test_membership_rechecked_before_settings_write(multi_team_harness, monkeypatch):
+    h = multi_team_harness
+    h.create_team("team-1", "Team", owner="admin-1")
+    h.add_active_member("team-1", "alice")
+    h.create_private_dataset("shared", owner="admin-1")
+    assert h.assign_dataset("shared", "team-1", owner="admin-1")[0]
+    monkeypatch.setattr(TeamMemberService, "get_active_for_update", lambda *_: None)
+    assert not asyncio.run(update_dataset("alice", "shared", {"description": "stale"}))[0]
+    assert h.dataset("shared").description != "stale"

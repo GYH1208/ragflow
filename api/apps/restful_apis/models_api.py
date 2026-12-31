@@ -73,12 +73,12 @@ def get_added_models(tenant_id: str):
     model_type_filter = request.args.get("type")
     dataset_id = request.args.get("dataset_id")
     if dataset_id is not None:
-        if not dataset_id or model_type_filter != "rerank":
-            return get_error_argument_result("A dataset model query requires dataset_id and type=rerank.")
+        if not dataset_id or model_type_filter not in {"rerank", "configuration"}:
+            return get_error_argument_result("A dataset model query requires dataset_id and type=rerank or type=configuration.")
         require_dataset_access([dataset_id])
     try:
         if dataset_id:
-            success, result = models_api_service.list_dataset_rerank_models(tenant_id, dataset_id)
+            success, result = models_api_service.list_dataset_models(tenant_id, dataset_id, model_type_filter)
         else:
             success, result = models_api_service.list_tenant_added_models(tenant_id, model_type_filter)
         if success:

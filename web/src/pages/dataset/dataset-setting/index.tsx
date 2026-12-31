@@ -14,6 +14,8 @@ import { Form } from '@/components/ui/form';
 import { FormLayout } from '@/constants/form';
 import { DocumentParserType, ParseType } from '@/constants/knowledge';
 import { PermissionRole } from '@/constants/permission';
+import { DatasetModelContext } from '@/hooks/use-llm-request';
+import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 import { IConnector, IDataset } from '@/interfaces/database/dataset';
 import { useDataSourceInfo } from '@/pages/user-setting/data-source/constant';
 import { IDataSourceBase } from '@/pages/user-setting/data-source/interface';
@@ -22,6 +24,8 @@ import { createContext, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
+import { canConfigureDataset } from '../configuration-access';
+import { useKnowledgeBaseContext } from '../contexts/knowledge-base-context';
 import {
   GenerateType,
   IGenerateLogButtonProps,
@@ -61,6 +65,25 @@ const enum MethodValue {
 }
 
 export default function DatasetSettings() {
+  const { data: user } = useFetchUserInfo();
+  const { knowledgeBase } = useKnowledgeBaseContext();
+  if (!knowledgeBase || !canConfigureDataset(knowledgeBase, user?.id))
+    return null;
+
+  const isOwner = user?.id === knowledgeBase.tenant_id;
+  return (
+    <DatasetModelContext.Provider
+      value={isOwner ? undefined : knowledgeBase.id}
+    >
+      <SettingsForm
+        key={knowledgeBase.id}
+        canManageSharing={isOwner && Boolean(user?.is_superuser)}
+      />
+    </DatasetModelContext.Provider>
+  );
+}
+
+function SettingsForm({ canManageSharing }: { canManageSharing: boolean }) {
   const { t } = useTranslation();
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -190,7 +213,9 @@ export default function DatasetSettings() {
   //   }
   // };
 
-  const handleLinkOrEditSubmit = (data: IConnector[] | undefined) => {
+  const handleLinkOrEditSubmit = (
+    data: (IDataSourceBase & Pick<IConnector, 'auto_parse'>)[] | undefined,
+  ) => {
     if (data) {
       const connectors = data.map((connector) => {
         return {
@@ -307,7 +332,7 @@ export default function DatasetSettings() {
                     <div className="text-base font-medium text-text-primary">
                       {t('knowledgeConfiguration.baseInfo')}
                     </div>
-                    <GeneralForm></GeneralForm>
+                    <GeneralForm canManageSharing={canManageSharing} />
 
                     <Divider />
                     <div className="text-base font-medium text-text-primary">
@@ -375,7 +400,7 @@ export default function DatasetSettings() {
                     {t('knowledgeConfiguration.cancel')}
                   </Button>
 
-                  <SavingButton />
+                  <SavingButton canManageSharing={canManageSharing} />
                 </div>
               </form>
             </Form>

@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { PermissionFormField } from '../permission-form-field';
-import { GeneralSavingButton } from '../saving-button';
+import { GeneralSavingButton, SavingButton } from '../saving-button';
 
 const React = jest.requireActual<typeof import('react')>('react');
 (globalThis as any).React = React;
@@ -180,6 +180,43 @@ describe('PermissionFormField', () => {
       saveKnowledgeConfiguration,
     });
   });
+
+  it.each([false, true])(
+    'submits sharing fields only with management rights (%s)',
+    async (canManageSharing) => {
+      function SettingsHarness() {
+        const form = useForm({
+          defaultValues: {
+            ...defaultValues,
+            permission: 'team',
+            team_id: 'team-hr',
+            parser_config: { chunk_token_num: 256 },
+          },
+        });
+        return (
+          <Form {...form}>
+            <SavingButton canManageSharing={canManageSharing} />
+          </Form>
+        );
+      }
+      render(<SettingsHarness />);
+      fireEvent.click(screen.getByTestId('ds-settings-page-save-btn'));
+      await waitFor(() =>
+        expect(saveKnowledgeConfiguration).toHaveBeenCalled(),
+      );
+      const [payload] = saveKnowledgeConfiguration.mock.calls[0];
+      expect(payload.parser_config.chunk_token_num).toBe(256);
+      if (canManageSharing) {
+        expect(payload).toMatchObject({
+          permission: 'team',
+          team_id: 'team-hr',
+        });
+      } else {
+        expect(payload).not.toHaveProperty('team_id');
+        expect(payload).not.toHaveProperty('permission');
+      }
+    },
+  );
 
   it('requires a team when permission is team', () => {
     const result = formSchema.safeParse({
