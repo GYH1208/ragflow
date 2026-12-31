@@ -41,15 +41,29 @@ def _install_optional_dependency_stubs():
 _install_optional_dependency_stubs()
 
 
-@pytest.mark.parametrize("freq_field", ["refresh_freq", "prune_freq"])
-def test_mysql_due_task_cutoff_uses_utc_clock(monkeypatch, freq_field):
-    from api.db.services.connector_service import SyncLogsService
+@pytest.mark.parametrize("freq_field, expected", [("refresh_freq", ["11min", "6min"]), ("prune_freq", ["11min"])])
+def test_due_tasks_use_elapsed_milliseconds(monkeypatch, freq_field, expected):
+    from peewee import SqliteDatabase
 
-    monkeypatch.setenv("DB_TYPE", "mysql")
+    from api.db.services import connector_service as service
 
-    cutoff = SyncLogsService._due_task_cutoff_sql(freq_field)
-
-    assert cutoff.sql == f"UTC_TIMESTAMP() - INTERVAL `t2`.`{freq_field}` MINUTE"
+    now = 1_800_000_000_000
+    monkeypatch.setattr(service, "current_timestamp", lambda: now)
+    logs, connectors = service.SyncLogs, service.Connector
+    db = SqliteDatabase(":memory:")
+    with db.connection_context():
+        db.execute_sql("CREATE TABLE connector (id TEXT, refresh_freq INTEGER, prune_freq INTEGER)")
+        db.execute_sql("CREATE TABLE sync_logs (id TEXT, connector_id TEXT, update_time INTEGER)")
+        db.execute_sql("INSERT INTO connector VALUES ('svn', 5, 10)")
+        for minutes in (11, 6, 4):
+            db.execute_sql("INSERT INTO sync_logs VALUES (?, 'svn', ?)", (f"{minutes}min", now - minutes * 60_000))
+        query = (
+            logs.select(logs.id)
+            .join(connectors, on=(logs.connector_id == connectors.id))
+            .where(service.SyncLogsService._due_task_filter(freq_field))
+            .order_by(logs.update_time)
+        )
+        assert [row.id for row in query.execute(db)] == expected
 
 
 @pytest.fixture

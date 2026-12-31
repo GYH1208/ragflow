@@ -14,13 +14,12 @@
 #  limitations under the License.
 #
 import logging
-import os
 from contextlib import nullcontext
 from datetime import datetime
 from typing import List, Optional, Tuple
 
 from anthropic import BaseModel
-from peewee import SQL, fn
+from peewee import fn
 
 from api.db import InputType
 from api.db.db_models import DB, Connector, Connector2Kb, Knowledgebase, SyncLogs
@@ -30,7 +29,6 @@ from api.db.services.knowledgebase_service import KnowledgebaseService
 from api.utils.common import hash128
 from common.constants import ConnectorTaskType, TaskStatus
 from common.misc_utils import get_uuid
-from common.settings import TIMEZONE
 from common.time_utils import current_timestamp, timestamp_to_date
 
 LOGGER = logging.getLogger(__name__)
@@ -300,12 +298,11 @@ class SyncLogsService(CommonService):
         if connector_id:
             query = query.where(cls.model.connector_id == connector_id)
         else:
-            expr = cls._due_task_cutoff_sql("refresh_freq")
             query = query.where(
                 Connector.input_type == InputType.POLL,
                 Connector.status == TaskStatus.SCHEDULE,
                 cls.model.status == TaskStatus.SCHEDULE,
-                cls.model.update_date < expr
+                cls._due_task_filter("refresh_freq"),
             )
 
         query = query.distinct().order_by(cls.model.update_time.desc())
@@ -337,15 +334,13 @@ class SyncLogsService(CommonService):
         ]
 
     @classmethod
-    def _due_task_cutoff_sql(cls, freq_field: str):
+    def _due_task_filter(cls, freq_field: str):
         if freq_field not in {"refresh_freq", "prune_freq"}:
             raise ValueError(f"Unsupported connector frequency field: {freq_field}")
-        database_type = os.getenv("DB_TYPE", "mysql")
-        if "postgres" in database_type.lower():
-            return SQL(
-                f"NOW() AT TIME ZONE '{TIMEZONE}' - make_interval(mins => t2.{freq_field})"
-            )
-        return SQL(f"UTC_TIMESTAMP() - INTERVAL `t2`.`{freq_field}` MINUTE")
+        # update_date is local wall time. Compare epoch milliseconds to avoid
+        # depending on the database session or worker time zone.
+        interval_ms = getattr(Connector, freq_field) * 60_000
+        return cls.model.update_time < current_timestamp() - interval_ms
 
     @classmethod
     def _list_due_tasks_for_freq(cls, task_type: str, freq_field: str) -> List[dict]:
@@ -389,8 +384,7 @@ class SyncLogsService(CommonService):
             cls.model.task_type == task_type,
         )
 
-        expr = cls._due_task_cutoff_sql(freq_field)
-        query = query.where(cls.model.update_date < expr)
+        query = query.where(cls._due_task_filter(freq_field))
 
         return list(query.distinct().order_by(cls.model.update_time.desc()).dicts())
 
