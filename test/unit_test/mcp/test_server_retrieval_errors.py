@@ -498,6 +498,7 @@ async def test_ragflow_retrieval_success_preserves_pagination_and_document_metad
     )
 
     result = json.loads(content[0].text)
+    assert result["total"] == 6
     assert result["pagination"] == {"page": 2, "page_size": 5, "total_chunks": 6, "total_pages": 2}
     assert {
         field: result["chunks"][0][field]
@@ -566,3 +567,35 @@ async def test_retrieval_rejects_unbound_datasets_before_metadata_requests(monke
     monkeypatch.setattr(connector, "_get", unexpected)
     with pytest.raises(ValueError, match="dataset binding"):
         await connector.retrieval(api_key="unit-key", dataset_ids=["dataset-1", "dataset-2"], question="handbook")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("arguments,count", [({}, 0), ({"paginate": False}, 105)])
+async def test_retrieval_total_and_optional_pagination(monkeypatch, mcp_server, arguments, count):
+    connector = mcp_server.RAGFlowConnector(base_url=mcp_server.BASE_URL)
+    tools = await mcp_server.list_tools.__wrapped__(connector=connector, api_key="unit-key")
+    schema = next(t for t in tools if t.name == "ragflow_retrieval").inputSchema
+    assert schema["properties"]["paginate"]["default"] is True
+
+    async def post(_path, json, **_kwargs):
+        assert json["paginate"] is arguments.get("paginate", True)
+        chunks = [{"id": str(i), "dataset_id": "dataset-1"} for i in range(count)]
+        return _response(200, {"code": 0, "data": {"chunks": chunks, "total": count}})
+
+    async def metadata(**_kwargs):
+        return {}, {}
+
+    monkeypatch.setattr(connector, "_post", post)
+    monkeypatch.setattr(connector, "_get_document_metadata_cache", metadata)
+    content = await mcp_server.call_tool.__wrapped__(
+        "ragflow_retrieval",
+        {"question": "handbook", "dataset_ids": ["dataset-1"], **arguments},
+        connector=connector,
+        api_key="unit-key",
+    )
+    result = json.loads(content[0].text)
+    assert result["total"] == len(result["chunks"]) == count
+    if arguments.get("paginate", True):
+        assert result["pagination"] == {"page": 1, "page_size": 10, "total_chunks": 0, "total_pages": 0}
+    else:
+        assert result["pagination"] is None

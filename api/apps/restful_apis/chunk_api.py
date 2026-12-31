@@ -344,8 +344,15 @@ async def retrieval_test(tenant_id):
         return get_result(message="Datasets use different embedding models.", code=RetCode.DATA_ERROR)
     if "question" not in req:
         return get_error_data_result("`question` is required.")
-    page = int(req.get("page", 1))
-    size = validate_rest_api_page_size(int(req.get("page_size", 30)))
+    # MCP always supplies paginate. REST callers omitting it keep the legacy
+    # windowed retrieval cost and pagination behavior.
+    paginate = req.get("paginate")
+    if "paginate" in req and not isinstance(paginate, bool):
+        return get_error_data_result("`paginate` should be a boolean")
+    page = 1 if paginate is False else int(req.get("page", 1))
+    size = None if paginate is False else validate_rest_api_page_size(int(req.get("page_size", 30)))
+    if paginate and (page < 1 or size < 1):
+        return get_error_data_result("`page` and `page_size` must be greater than 0")
     question = req["question"].strip() if isinstance(req["question"], str) else req["question"]
     if not question:
         return get_result(data={"total": 0, "chunks": [], "doc_aggs": {}})
@@ -381,6 +388,8 @@ async def retrieval_test(tenant_id):
     top = int(req.get("top_k", 1024))
     if top <= 0:
         return get_error_data_result("`top_k` must be greater than 0")
+    if paginate is not None and top > 1024:
+        return get_error_data_result("`top_k` must be less than or equal to 1024")
     highlight_val = req.get("highlight", None)
     if highlight_val is None:
         highlight = False
@@ -415,14 +424,17 @@ async def retrieval_test(tenant_id):
             chat_model_config = get_tenant_default_model_by_type(kb.tenant_id, LLMType.CHAT)
             question += await keyword_extraction(LLMBundle(kb.tenant_id, chat_model_config), question)
 
+        search_page, search_size = (page, size) if paginate is None else (1, None)
         ranks = await settings.retriever.retrieval(
-            question, embd_mdl, tenant_ids, kb_ids, page, size, similarity_threshold,
+            question, embd_mdl, tenant_ids, kb_ids, search_page, search_size, similarity_threshold,
             vector_similarity_weight, top, doc_ids, rerank_mdl=rerank_mdl,
             highlight=highlight, rank_feature=label_question(question, kbs),
         )
         if toc_enhance:
             chat_model_config = get_tenant_default_model_by_type(kb.tenant_id, LLMType.CHAT)
-            cks = await settings.retriever.retrieval_by_toc(question, ranks["chunks"], tenant_ids, LLMBundle(kb.tenant_id, chat_model_config), size)
+            cks = await settings.retriever.retrieval_by_toc(
+                question, ranks["chunks"], tenant_ids, LLMBundle(kb.tenant_id, chat_model_config), size if paginate is None else top
+            )
             if cks:
                 ranks["chunks"] = cks
         if employee is not None:
@@ -437,6 +449,13 @@ async def retrieval_test(tenant_id):
             ck = await settings.kg_retriever.retrieval(question, [k.tenant_id for k in kbs], kb_ids, embd_mdl, LLMBundle(kb.tenant_id, chat_model_config))
             if ck["content_with_weight"]:
                 ranks["chunks"].insert(0, ck)
+
+        if paginate is not None:
+            # Multiple matching children can become a single visible result.
+            ranks["total"] = len(ranks["chunks"])
+            if paginate:
+                start = (page - 1) * size
+                ranks["chunks"] = ranks["chunks"][start:start + size]
 
         for c in ranks["chunks"]:
             c.pop("vector", None)

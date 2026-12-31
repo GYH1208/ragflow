@@ -611,7 +611,12 @@ class Dealer:
         # the in-block page slice (global_offset % RERANK_LIMIT) stay aligned;
         # see _rerank_window. When an external reranker is active the pool is
         # also bounded by top.
-        RERANK_LIMIT = self._rerank_window(page_size, top if rerank_mdl else 0)
+        if page_size is None:
+            # The caller paginates after parent expansion. Rank the entire
+            # candidate set once, without rounding small top values up.
+            page, page_size, RERANK_LIMIT = 1, top, top
+        else:
+            RERANK_LIMIT = self._rerank_window(page_size, top if rerank_mdl else 0)
         page = max(page, 1)
         global_offset = (page - 1) * page_size
         req = {

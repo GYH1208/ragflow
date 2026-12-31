@@ -268,11 +268,14 @@ curl -sS -G "$API/datasets/$DATASET_ID/documents/$DOCUMENT_ID/chunks" \
 
 `POST /api/v1/retrieval`
 
+可使用检索 Key 直接调用，无需接入 MCP。取精排前 N 条时传 `paginate: true`、`page: 1`、`page_size: N`。HTTP 请求不使用 `total` 控制条数，响应中的 `data.total` 表示命中数。
+
 | 参数 | 类型 | 默认/约束 |
 | --- | --- | --- |
 | question | string | 必填，检索问题 |
 | dataset_ids | string[] | 指定库；完整未限范围 Key 必须填，已限范围 Key 可默认授权范围 |
 | document_ids | string[] | 可选，限制到指定文档 |
+| paginate | boolean | true 在精排、过滤和父子分块合并后分页，false 返回全部命中，省略时沿用旧版分页逻辑 |
 | page / page_size | integer | 1 / 30，page_size 最大 100 |
 | similarity_threshold | number | 0.2，最小相似度 |
 | vector_similarity_weight | number | 0.3，向量相似度权重 |
@@ -559,7 +562,7 @@ query 必填（非空文件名关键词），dataset_ids 可选（不传或为�
 ### 9.6 ragflow_retrieval
 
 ```json
-{"name":"ragflow_retrieval","arguments":{"question":"设备使用前需要检查什么？","dataset_ids":["<dataset_id>"],"page_size":5}}
+{"name":"ragflow_retrieval","arguments":{"question":"设备使用前需要检查什么？","dataset_ids":["<dataset_id>"],"top_k":50,"page":1,"page_size":5}}
 ```
 
 | 参数 | 类型 | 默认/约束 |
@@ -567,16 +570,20 @@ query 必填（非空文件名关键词），dataset_ids 可选（不传或为�
 | question | string | 必填 |
 | dataset_ids | string[] | 省略或空数组时解析全部可访问库 |
 | document_ids | string[] | 可选 |
+| total | integer | 可选，1～100。精排后最多返回前 N 条，覆盖 paginate、page 和 page_size |
+| paginate | boolean | 默认 true。省略 total 且设为 false 时返回全部命中分块 |
 | page | integer | 1，最小 1 |
 | page_size | integer | 10，1～100 |
 | similarity_threshold | number | 0.2，0～1 |
 | vector_similarity_weight | number | 0.3，0～1 |
 | keyword | boolean | false |
-| top_k | integer | 1024，1～1024 |
-| rerank_id | string | 可选 |
+| top_k | integer | 粗排候选数上限，默认 1024，取值 1～1024 |
+| rerank_id | string | 可选，填完整重排模型 ID，例如 `qwen3-rerank@Qwen@Tongyi-Qianwen` |
 | force_refresh | boolean | false，是否刷新元数据缓存 |
 
-返回 chunks、pagination（total_chunks、total_pages 等）、query_info。MCP 返回对分块及来源元数据进行了包装；不是原始 REST 返回结构。跨库检索仍受后端 Embedding 一致性限制。
+若 `tools/list` 返回的工具参数包含 `total`，可将示例中的 `page` 和 `page_size` 替换为 `"total": 5`。
+
+返回 total、chunks、pagination 和 query_info。请求中的 total 限制本次返回条数，响应中的 total 表示截取前的总命中数。不分页时 pagination 为 null。跨库检索要求嵌入模型一致。
 
 ### 9.7 get_document_chunks
 

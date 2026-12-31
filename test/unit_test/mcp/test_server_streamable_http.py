@@ -16,6 +16,7 @@
 
 import base64
 import importlib.util
+import json
 from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
@@ -143,6 +144,55 @@ async def test_host_streamable_http_lists_static_tools_without_fetching_datasets
         "list_documents",
         "export_document_catalog",
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "arguments,limit",
+    [
+        ({"total": 2}, 2),
+        ({"total": 1, "page": 3, "page_size": 9}, 1),
+        ({"total": 100, "paginate": False}, 100),
+    ],
+)
+async def test_retrieval_total_selects_first_ranked_chunks(monkeypatch, mcp_server, arguments, limit):
+    requests = []
+
+    async def post(_connector, path, *, json, api_key):
+        requests.append(json)
+        chunks = [{"id": str(i), "dataset_id": "kb"} for i in range(3)]
+        return httpx.Response(200, json={"code": 0, "data": {"chunks": chunks[:json["page_size"]], "total": 3}})
+
+    async def metadata(_connector, **kwargs):
+        return {}, {}
+
+    monkeypatch.setattr(mcp_server.RAGFlowConnector, "_post", post)
+    monkeypatch.setattr(mcp_server.RAGFlowConnector, "_get_document_metadata_cache", metadata)
+    params = {"name": "ragflow_retrieval", "arguments": {"question": "handbook", "dataset_ids": ["kb"], "top_k": 50, **arguments}}
+    async with _client_for(mcp_server) as client:
+        response = await client.post("/mcp", headers=_headers("unit-key"), json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
+
+    (request,) = requests
+    assert request["paginate"] is True
+    assert (request["page"], request["page_size"], request["top_k"]) == (1, limit, 50)
+    assert "total" not in request
+    result = json.loads(response.json()["result"]["content"][0]["text"])
+    assert result["total"] == 3
+    assert result["pagination"]["page_size"] == limit
+    assert [chunk["id"] for chunk in result["chunks"]] == ["0", "1", "2"][:limit]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("total", [0, 101, 1.5, True, "5", None])
+async def test_retrieval_rejects_invalid_total_before_backend(monkeypatch, mcp_server, total):
+    async def unexpected(*args, **kwargs):
+        pytest.fail("Invalid total must fail before retrieval")
+
+    monkeypatch.setattr(mcp_server.RAGFlowConnector, "retrieval", unexpected)
+    params = {"name": "ragflow_retrieval", "arguments": {"question": "handbook", "total": total}}
+    async with _client_for(mcp_server) as client:
+        response = await client.post("/mcp", headers=_headers("unit-key"), json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params})
+    assert response.json()["result"]["isError"] is True
 
 
 @pytest.mark.asyncio

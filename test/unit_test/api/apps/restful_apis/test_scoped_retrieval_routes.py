@@ -932,3 +932,80 @@ async def test_quota_failure_never_marks_or_starts_expensive_retrieval(
     assert response.status_code == expected_status
     assert events == ["quota"]
     assert state["usage"][-1]["retrieval_started"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("use_model", [False, True])
+@pytest.mark.parametrize(
+    "paginate,page,size,expected",
+    [
+        (True, 1, 10, list(range(99, 89, -1))),
+        (True, 4, 10, [69, 68, 67, 66, 65]),
+        (True, 2, 20, list(range(79, 64, -1))),
+        (True, 5, 10, []),
+        (False, 3, 2, list(range(99, 64, -1))),
+    ],
+)
+async def test_retrieval_counts_all_filtered_candidates_before_paging(api_client, monkeypatch, use_model, paginate, page, size, expected):
+    import numpy as np
+
+    from rag.nlp.search import Dealer
+
+    client, _ = api_client
+    events = []
+    _configure_successful_retrieval(monkeypatch, events)
+    dealer = object.__new__(Dealer)
+
+    async def search(req, *_args, **_kwargs):
+        # The highest scoring hits are outside the first legacy rerank window.
+        assert (req["page"], req["size"], req["topk"]) == (1, 100, 100)
+        ids = [str(i) for i in range(100)]
+        fields = {i: {"kb_id": DATASET_A, "content_ltks": i, "content_with_weight": i, "_score": int(i) / 100} for i in ids}
+        return Dealer.SearchResult(total=150, ids=ids, field=fields, query_vector=[])
+
+    monkeypatch.setattr(dealer, "search", search)
+    monkeypatch.setattr(chunk_api.settings, "retriever", dealer)
+    monkeypatch.setattr(chunk_api.settings, "DOC_ENGINE_INFINITY", True)
+    request = {"question": "where?", "top_k": 100, "similarity_threshold": 0.65, "paginate": paginate, "page": page, "page_size": size}
+    if use_model:
+        def score(_query, docs):
+            assert len(docs) == 100
+            return np.asarray(docs, dtype=float) / 100, 0
+
+        dealer.qryr = SimpleNamespace(question=lambda q: (None, []), token_similarity=lambda keywords, docs: np.zeros(len(docs)))
+        monkeypatch.setattr(chunk_api, "LLMBundle", lambda *_args: SimpleNamespace(similarity=score))
+        request.update(rerank_id="test-model", vector_similarity_weight=1.0)
+    response = await client.post("/api/v1/retrieval", json=request)
+    payload = await response.get_json()
+    assert payload["code"] == RetCode.SUCCESS
+    assert payload["data"]["total"] == 35
+    assert [int(c["id"]) for c in payload["data"]["chunks"]] == expected
+    assert events == ["quota", "mark"]
+
+
+@pytest.mark.asyncio
+async def test_retrieval_counts_merged_parents_before_paging(api_client, monkeypatch):
+    client, _ = api_client
+    _configure_successful_retrieval(monkeypatch, [])
+
+    async def retrieve(*_args, **_kwargs):
+        return {"total": 3, "chunks": [{"chunk_id": i} for i in ("child1", "child2", "next")], "doc_aggs": []}
+
+    retriever = chunk_api.settings.retriever
+    retriever.retrieval = retrieve
+    retriever.retrieval_by_children = lambda chunks, tenants: [{"chunk_id": "parent"}, chunks[-1]]
+    response = await client.post("/api/v1/retrieval", json={"question": "where?", "paginate": True, "page": 2, "page_size": 1})
+    data = (await response.get_json())["data"]
+    assert data["total"] == 2
+    assert data["chunks"] == [{"id": "next"}]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("options", [{"paginate": "false"}, {"paginate": False, "top_k": 1025}, {"paginate": True, "page_size": 0}])
+async def test_invalid_pagination_rejected_before_quota(api_client, monkeypatch, options):
+    client, _ = api_client
+    events = []
+    _configure_successful_retrieval(monkeypatch, events)
+    response = await client.post("/api/v1/retrieval", json={"question": "where?", **options})
+    assert (await response.get_json())["code"] == RetCode.DATA_ERROR
+    assert events == []

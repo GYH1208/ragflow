@@ -247,3 +247,4 @@ graphify-out/
 
 # Local HTTP API handoff document
 /docs/references/http_knowledge_read_api.md
+/docs/references/ragflow_retrieval.md

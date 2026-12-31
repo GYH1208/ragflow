@@ -1119,8 +1119,9 @@ class RAGFlowConnector:
         dataset_ids,
         document_ids=None,
         question="",
+        paginate: bool = True,
         page=1,
-        page_size=30,
+        page_size=10,
         similarity_threshold=0.2,
         vector_similarity_weight=0.3,
         top_k=1024,
@@ -1139,8 +1140,7 @@ class RAGFlowConnector:
                 raise Exception([types.TextContent(type="text", text="No accessible datasets found.")])
 
         data_json = {
-            "page": page,
-            "page_size": page_size,
+            "paginate": paginate,
             "similarity_threshold": similarity_threshold,
             "vector_similarity_weight": vector_similarity_weight,
             "top_k": top_k,
@@ -1150,7 +1150,8 @@ class RAGFlowConnector:
             "dataset_ids": dataset_ids,
             "document_ids": document_ids,
         }
-        # Send a POST request to the backend service (using requests library as an example, actual implementation may vary)
+        if paginate:
+            data_json.update(page=page, page_size=page_size)
         res = await self._post("/retrieval", json=data_json, api_key=api_key)
         if not res or res.status_code != 200:
             raise Exception([types.TextContent(type="text", text=_response_error_message(res, "Cannot process this operation."))])
@@ -1165,7 +1166,7 @@ class RAGFlowConnector:
             chunks_data = data.get("chunks", [])
             if not isinstance(chunks_data, list) or any(not isinstance(chunk, dict) for chunk in chunks_data):
                 raise Exception([types.TextContent(type="text", text="Cannot process this operation.")])
-            if any(field in data and type(data[field]) is not int for field in ("page", "page_size", "total")):
+            if paginate and any(field in data and (type(data[field]) is not int or data[field] < 1) for field in ("page", "page_size")):
                 raise Exception([types.TextContent(type="text", text="Cannot process this operation.")])
             # ES may return its indexed single-value list. Resolve the binding
             # before using it as a metadata cache key or returning a source.
@@ -1176,6 +1177,10 @@ class RAGFlowConnector:
                 if not isinstance(dataset_id, str) or dataset_id not in dataset_ids:
                     raise ValueError("Invalid retrieval dataset binding.")
                 chunk["dataset_id"] = dataset_id
+
+            total = data.get("total")
+            if type(total) is not int or total < len(chunks_data) or (not paginate and total != len(chunks_data)):
+                raise Exception([types.TextContent(type="text", text="Cannot process this operation.")])
 
             chunks = []
 
@@ -1191,15 +1196,19 @@ class RAGFlowConnector:
                 enhanced_chunk = self._map_chunk_fields(chunk_data, dataset_cache, document_cache)
                 chunks.append(enhanced_chunk)
 
-            # Build structured response (no longer need response-level document_metadata)
-            response = {
-                "chunks": chunks,
-                "pagination": {
+            pagination = None
+            if paginate:
+                effective_size = data.get("page_size", page_size)
+                pagination = {
                     "page": data.get("page", page),
-                    "page_size": data.get("page_size", page_size),
-                    "total_chunks": data.get("total", len(chunks)),
-                    "total_pages": (data.get("total", len(chunks)) + page_size - 1) // page_size,
-                },
+                    "page_size": effective_size,
+                    "total_chunks": total,
+                    "total_pages": (total + effective_size - 1) // effective_size,
+                }
+            response = {
+                "total": total,
+                "chunks": chunks,
+                "pagination": pagination,
                 "query_info": {
                     "question": question,
                     "similarity_threshold": similarity_threshold,
@@ -1427,6 +1436,8 @@ async def list_tools(*, connector: RAGFlowConnector, api_key: str) -> list[types
             name="ragflow_retrieval",
             description=(
                 "Semantically retrieve relevant chunks when you do not know which document contains the answer. "
+                "Use total to request the first N ranked chunks. The response total counts all matches after ranking, "
+                "filtering and parent merging, before pagination. "
                 "To browse what a knowledge base contains, use list_knowledge_bases then list_documents. "
                 "To locate a known or named file, call search_documents first. After obtaining a document_id, use "
                 "get_document_chunks to read the original text instead of repeatedly calling this tool. You can "
@@ -1442,6 +1453,17 @@ async def list_tools(*, connector: RAGFlowConnector, api_key: str) -> list[types
                     "dataset_ids": {"type": "array", "items": {"type": "string"}, "description": "Optional array of dataset IDs to search. If not provided or empty, all datasets will be searched."},
                     "document_ids": {"type": "array", "items": {"type": "string"}, "description": "Optional array of document IDs to search within."},
                     "question": {"type": "string", "description": "The question or query to search for."},
+                    "total": {
+                        "type": "integer",
+                        "description": "Return up to this many top-ranked chunks after filtering. Overrides paginate, page and page_size.",
+                        "minimum": 1,
+                        "maximum": 100,
+                    },
+                    "paginate": {
+                        "type": "boolean",
+                        "description": "Set false to return all matches within top_k and ignore page and page_size. Large results may exceed token limits.",
+                        "default": True,
+                    },
                     "page": {
                         "type": "integer",
                         "description": "Page number for pagination",
@@ -1669,8 +1691,12 @@ async def call_tool(
         document_ids = arguments.get("document_ids", [])
         dataset_ids = arguments.get("dataset_ids", [])
         question = arguments.get("question", "")
-        page = arguments.get("page", 1)
-        page_size = arguments.get("page_size", 10)
+        if "total" in arguments:
+            paginate, page, page_size = True, 1, arguments["total"]
+        else:
+            paginate = arguments.get("paginate", True)
+            page = arguments.get("page", 1)
+            page_size = arguments.get("page_size", 10)
         similarity_threshold = arguments.get("similarity_threshold", 0.2)
         vector_similarity_weight = arguments.get("vector_similarity_weight", 0.3)
         keyword = arguments.get("keyword", False)
@@ -1683,6 +1709,7 @@ async def call_tool(
             dataset_ids=dataset_ids,
             document_ids=document_ids,
             question=question,
+            paginate=paginate,
             page=page,
             page_size=page_size,
             similarity_threshold=similarity_threshold,
