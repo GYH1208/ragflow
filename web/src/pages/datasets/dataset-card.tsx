@@ -7,6 +7,7 @@ import { useNavigatePage } from '@/hooks/logic-hooks/navigate-hooks';
 import { IDataset, IDatasetCategory } from '@/interfaces/database/dataset';
 import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
+import { DatasetId } from '../dataset/components/dataset-id';
 import { DatasetDropdown } from './dataset-dropdown';
 import { useRenameDataset } from './use-rename-dataset';
 
@@ -34,6 +35,7 @@ export function DatasetCard({
         ...dataset,
         description: `${dataset.document_count} ${t('knowledgeDetails.files')}`,
       }}
+      extra={<DatasetId id={dataset.id} compact />}
       moreDropdown={
         <DatasetDropdown
           showDatasetRenameModal={showDatasetRenameModal}

@@ -22,6 +22,7 @@ import { formatPureDate } from '@/utils/date';
 
 import { IDataset } from '@/interfaces/database/dataset';
 import { useParams } from 'react-router';
+import { DatasetId } from '../components/dataset-id';
 import { canConfigureDataset } from '../configuration-access';
 
 type PropType = {
@@ -111,6 +112,9 @@ export function SideBar({ dataset: data }: PropType) {
           <div className="mt-0.5">
             {t('knowledgeDetails.created')} {formatPureDate(data.create_time)}
           </div>
+        </div>
+        <div className="col-span-full mt-2 min-w-0">
+          <DatasetId id={data.id} />
         </div>
       </header>
 

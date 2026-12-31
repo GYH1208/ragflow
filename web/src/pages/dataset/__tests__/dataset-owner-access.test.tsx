@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 
 import { SideBar } from '../sidebar';
@@ -129,12 +130,30 @@ function renderSidebar(userId: string, overrides = {}) {
     loading: false,
   });
 
-  return render(<SideBar dataset={{ ...dataset, ...overrides } as any} />);
+  return render(<SideBar dataset={{ ...dataset, ...overrides } as any} />, {
+    wrapper: TooltipProvider,
+  });
 }
 
 describe('dataset configuration navigation', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+  });
+
+  it('shows the dataset ID to a team member', () => {
+    renderSidebar('member-1');
+
+    expect(screen.getByText(dataset.id)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ID/ })).toBeInTheDocument();
+  });
+
+  it('hides the ID and copy button until the dataset loads', () => {
+    renderSidebar('member-1', { id: undefined });
+
+    expect(screen.queryByText('ID')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /ID/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the configuration entry to the knowledge base owner', () => {

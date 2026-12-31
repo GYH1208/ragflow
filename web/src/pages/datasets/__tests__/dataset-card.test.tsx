@@ -1,27 +1,22 @@
-import { render, screen } from '@testing-library/react';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import { fireEvent, render, screen } from '@testing-library/react';
+import copy from 'copy-to-clipboard';
 
 import { DatasetCard } from '../dataset-card';
 
 const React = jest.requireActual<typeof import('react')>('react');
 (globalThis as any).React = React;
 
-jest.mock('@/hooks/logic-hooks/navigate-hooks', () => ({
-  useNavigatePage: () => ({ navigateToDataset: jest.fn() }),
+const mockNavigate = jest.fn();
+
+jest.mock('copy-to-clipboard', () => jest.fn(() => true));
+
+jest.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-jest.mock('@/components/home-card', () => ({
-  HomeCard: ({
-    moreDropdown,
-    sharedBadge,
-  }: {
-    moreDropdown: React.ReactNode;
-    sharedBadge?: React.ReactNode;
-  }) => (
-    <div>
-      {moreDropdown}
-      {sharedBadge}
-    </div>
-  ),
+jest.mock('@/hooks/logic-hooks/navigate-hooks', () => ({
+  useNavigatePage: () => ({ navigateToDataset: () => mockNavigate }),
 }));
 
 jest.mock('@/components/more-button', () => ({
@@ -55,6 +50,31 @@ jest.mock('../dataset-dropdown', () => ({
 }));
 
 describe('DatasetCard', () => {
+  it('shows and copies the full dataset ID without opening the card', () => {
+    const id = '0123456789abcdef0123456789abcdef';
+    render(
+      <DatasetCard
+        dataset={
+          {
+            id,
+            name: 'Policies',
+            document_count: 2,
+            tenant_id: 'owner-1',
+          } as any
+        }
+        showDatasetRenameModal={jest.fn()}
+      />,
+      { wrapper: TooltipProvider },
+    );
+
+    expect(screen.getByText(id)).toHaveAttribute('title', id);
+    fireEvent.click(screen.getByRole('button', { name: /ID/ }));
+    expect(copy).toHaveBeenCalledWith(id, undefined);
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Policies'));
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a distinct assigned team badge alongside the owner badge', () => {
     render(
       <DatasetCard
@@ -68,6 +88,7 @@ describe('DatasetCard', () => {
           showDatasetRenameModal: jest.fn(),
         } as any)}
       />,
+      { wrapper: TooltipProvider },
     );
 
     expect(screen.getByText('HR 团队')).toBeInTheDocument();
@@ -84,6 +105,7 @@ describe('DatasetCard', () => {
           showDatasetRenameModal: jest.fn(),
         } as any)}
       />,
+      { wrapper: TooltipProvider },
     );
 
     expect(screen.getByTestId('dataset-dropdown')).toHaveAttribute(
