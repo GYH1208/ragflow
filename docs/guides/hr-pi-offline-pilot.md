@@ -21,7 +21,7 @@ python -m test.evaluation.hr_pi.summarize /tmp/hr-pi-fixture.jsonl
 | 测试 Python API | `HR_PI_ENABLED`、`HR_PI_TENANT_ID`、`HR_PI_DIALOG_ID` | 开关必须为 `1` 且两个 ID 均与实际助手完全相同。新环境不填写这三个值时走原链路。 |
 | Python 与 Node | `HR_PI_SECRET` | 两个本地进程间共享的随机认证密钥，经服务环境注入。 |
 | Python | `HR_PI_URL`、`HR_PI_TIMEOUT_SECONDS` | 回环服务地址，默认 `http://127.0.0.1:17943`。意图判断和后续 MCP 调用默认共用 60 秒，配置值限制在 0.1 到 60 秒。 |
-| Python | `HR_PI_WECOM_ANSWER_EFFORT` | 仅控制目标助手在企微检索后用百炼 DeepSeek V4.1 Flash 生成最终回答的推理强度。可设 `low`、`high` 或 `max`，未设置或值无效时关闭思考。变更后重启 Python API 即可生效。意图判断和证据复核沿用各自的配置。 |
+| Python | `HR_PI_WECOM_ANSWER_EFFORT` | 仅控制目标助手在企微检索后用百炼 DeepSeek V4.1 Flash（含 `-1214` 等四位日期版本）生成最终回答的推理强度。可设 `low`、`high` 或 `max`，未设置或值无效时关闭思考。变更后重启 Python API 即可生效。意图判断和证据复核沿用各自的配置。 |
 | Node | `HR_PI_DECISION_TIMEOUT_SECONDS` | 单次 Pi 意图判断默认最多等待 60 秒，接受 0.1 到 60 秒。这个上限同时用于模型请求，模型不自动重试。 |
 | Python | `HR_PI_MCP_URL`、`HR_PI_MCP_TOKEN` | 私有测试 MCP 端点和助手范围的检索凭据。使用 RAGFlow MCP 的 `--mode=host` 接受每个请求的凭据。带已有 API 凭据的入口沿用其作用域。WorkBuddy 和 API Key 共存时，用 `HR_PI_WORKBUDDY_MCP_URL` 指向独立的 WorkBuddy 认证 MCP 进程。 |
 | Node | `HR_PI_PORT`、`HR_PI_MODEL`、`HR_PI_MODEL_BASE_URL`、`HR_PI_MODEL_API_KEY` | 仅监听回环地址。使用与该助手一致的 OpenAI 兼容模型端点和模型 ID。Qwen 决策关闭思考输出。 |
@@ -48,7 +48,7 @@ HR Pi 判断意图时，按最近 4 次员工提问选取对话（含本次）�
 
 以上阈值根据试点评测选择。首批资料足够时保留全部原结果，避免丢掉互补条件。常规命中不加模型请求。
 
-复核只提交本轮独立问题、已用问句、剩余调用数和最多 7200 字的摘录。使用 `deepseek-v4.1-flash` 时，复核请求关闭额外思考。Pi 可以换词检索，或在剩余两次调用时查找并读取问题中点名文件的前 8 块。换词后仍判定依据不足、已配置重排且还剩一次调用时，用独立问题再查一次并跳过重排。Python 限定原知识库和文档范围，合并去重并复核新旧资料，只将确认的原块交给生成和引用。仍然缺少依据时提示员工补充信息。
+复核只提交本轮独立问题、已用问句、剩余调用数和最多 7200 字的摘录。使用 `deepseek-v4.1-flash` 或带四位日期后缀的版本时，首次意图判断使用 `high`，证据复核和所有 JSON 修复重试均关闭思考。企微最终回答可通过 `HR_PI_WECOM_ANSWER_EFFORT=high` 单独启用高强度思考。Pi 可以换词检索，或在剩余两次调用时查找并读取问题中点名文件的前 8 块。换词后仍判定依据不足、已配置重排且还剩一次调用时，用独立问题再查一次并跳过重排。Python 限定原知识库和文档范围，合并去重并复核新旧资料，只将确认的原块交给生成和引用。仍然缺少依据时提示员工补充信息。
 
 每轮最多执行 3 次 MCP 业务工具，意图判断、复核和工具共用上述 60 秒。补查失败不会改用范围更大的凭据。详见[主动补查同题对照](../reports/2026-12-12-hr-pi-active-retrieval.md)。
 

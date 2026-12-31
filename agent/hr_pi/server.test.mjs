@@ -129,8 +129,10 @@ test("recovers once from truncated thinking with no additional thinking or leake
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ...plan, turn_id: base.turn_id });
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].body.thinking, undefined);
+  assert.deepEqual(calls[0].body.thinking, { type: "enabled" });
+  assert.equal(calls[0].body.reasoning_effort, "high");
   assert.deepEqual(calls[1].body.thinking, { type: "disabled" });
+  assert.equal(calls[1].body.reasoning_effort, undefined);
   assert.deepEqual(calls[1].body.messages.at(-1), calls[0].body.messages.at(-1));
   assert.doesNotMatch(JSON.stringify(calls[1].body.messages), /private reasoning/);
   assert.deepEqual(failures.map((item) => item.event), ["hr_pi_decision_retry"]);
@@ -359,20 +361,25 @@ test("aborts provider inference when the Python caller disconnects", async (t) =
   assert.equal(JSON.parse(warnings.mock.calls[0].arguments[0]).reason, "client_closed");
 });
 
-test("on the first attempt only the evidence check disables DeepSeek V4.1 Flash thinking", async (t) => {
-  const model = "deepseek-v4.1-flash";
+test("DeepSeek Flash 1214 uses high for routing and disables thinking on reviews and both repairs", async (t) => {
+  const model = "deepseek-v4.1-flash-1214";
   const plan = { action: "retrieval", question: base.question };
-  const { calls, post } = await fixture(t, [plan, { action: "supported", indices: [0] }, plan], model);
+  const { calls, post } = await fixture(t, [
+    { action: "retrieval" }, plan,
+    { action: "supported" }, { action: "supported", indices: [0] }, plan,
+  ], model);
   const response = await post(base);
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { turn_id: base.turn_id, ...plan });
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].body.model, model);
-  assert.equal(calls[0].body.enable_thinking, undefined);
-  assert.equal(calls[0].body.thinking, undefined);
   const review = { evidence: ["住宿标准"], attempted: [base.question], remaining: 2 };
   assert.equal((await post({ ...base, review })).status, 200);
-  assert.deepEqual(calls[1].body.thinking, { type: "disabled" });
   assert.equal((await post(base)).status, 200);
-  assert.equal(calls[2].body.thinking, undefined);
+  assert.equal(calls.length, 5);
+  for (const [i, { body }] of calls.entries()) {
+    const route = i === 0 || i === 4;
+    assert.equal(body.model, model);
+    assert.equal(body.max_tokens, 768);
+    assert.deepEqual(body.thinking, { type: route ? "enabled" : "disabled" });
+    assert.equal(body.reasoning_effort, route ? "high" : undefined);
+  }
 });

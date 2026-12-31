@@ -1310,7 +1310,7 @@ async def async_chat(dialog, messages, stream=True, **kwargs):
                 answer_question = f"补全后的问题：{generation_question}\n员工原话：{current_question}"
         # Bailian's DeepSeek endpoint needs the explicit flag for the answer, independently of Pi routing.
         answer_model = llm_model_config.get("llm_name") or dialog.llm_id or ""
-        if gen_conf.get("_disable_thinking") and factory == "Tongyi-Qianwen" and answer_model.split("@", 1)[0].lower() == "deepseek-v4.1-flash":
+        if gen_conf.get("_disable_thinking") and factory == "Tongyi-Qianwen" and re.fullmatch(r"deepseek-v4\.1-flash(?:-[0-9]{4})?", answer_model.split("@", 1)[0].lower()):
             effort = os.getenv("HR_PI_WECOM_ANSWER_EFFORT")
             body = gen_conf.get("extra_body") or {}
             if effort in {"low", "high", "max"}:

@@ -25,15 +25,17 @@ function settings(env) {
   // Python's shared deadline also covers the MCP calls after this decision.
   const seconds = Number(env.HR_PI_DECISION_TIMEOUT_SECONDS ?? maxDecisionSeconds);
   if (!Number.isFinite(seconds) || seconds < 0.1 || seconds > maxDecisionSeconds) throw new Error("Invalid HR_PI_DECISION_TIMEOUT_SECONDS");
+  const thinkingFormat = /^deepseek-v4\.1-flash(?:-\d{4})?$/i.test(env.HR_PI_MODEL)
+    ? "deepseek" : /^qwen/i.test(env.HR_PI_MODEL) ? "qwen" : undefined;
   return {
     timeoutMs: Math.round(seconds * 1000),
     auth: digest("Bearer " + env.HR_PI_SECRET),
     apiKey: env.HR_PI_MODEL_API_KEY,
     model: {
       id: env.HR_PI_MODEL, name: env.HR_PI_MODEL, provider: "hr-pi", api: "openai-completions",
-      baseUrl: url.href.replace(/\/$/, ""), input: ["text"], reasoning: /^qwen/i.test(env.HR_PI_MODEL), contextWindow: 32768, maxTokens: 768,
+      baseUrl: url.href.replace(/\/$/, ""), input: ["text"], reasoning: !!thinkingFormat, contextWindow: 32768, maxTokens: 768,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      compat: { thinkingFormat: /^qwen/i.test(env.HR_PI_MODEL) ? "qwen" : undefined, supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
+      compat: { thinkingFormat, supportsDeveloperRole: false, supportsStore: false, maxTokensField: "max_tokens" },
     },
   };
 }
@@ -62,10 +64,8 @@ async function decisionAttempt(turn, config, signal, repair) {
   // Only record timings and counts. Provider errors and deltas may contain HR data.
   const metrics = { stage: turn.review ? "review" : "route", attempt: repair ? 2 : 1 };
   if (/^[a-f0-9]{32}$/.test(turn.turn_id)) metrics.turn_id = turn.turn_id;
-  // A fresh, non-thinking attempt leaves the output budget available for the JSON.
-  const turnModel = (turn.review || repair) && config.model.id === "deepseek-v4.1-flash"
-    ? { ...config.model, reasoning: true, compat: { ...config.model.compat, thinkingFormat: "deepseek" } }
-    : config.model;
+  // Reserve the full JSON budget for evidence reviews and format repairs.
+  const thinkingLevel = config.model.compat.thinkingFormat === "deepseek" && !turn.review && !repair ? "high" : "off";
   let prompt = systemPrompt(turn);
   if (repair) {
     prompt += turn.review
@@ -73,9 +73,9 @@ async function decisionAttempt(turn, config, signal, repair) {
       : "\n只返回一条完整 JSON 决策。务必提供 action 和非空的 question，省略所有不必要的字段。";
   }
   const agent = new Agent({
-    initialState: { model: turnModel, systemPrompt: prompt, tools: [], thinkingLevel: "off" },
+    initialState: { model: config.model, systemPrompt: prompt, tools: [], thinkingLevel },
     streamFn: (model, context, options) => stream(model, context, {
-      ...options, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
+      ...options, reasoningEffort: options.reasoning, apiKey: config.apiKey, temperature: 0, maxTokens: model.maxTokens,
       cacheRetention: "none", disableContinuation: true, timeoutMs: config.timeoutMs, maxRetries: 0,
       onResponse: ({ status }) => {
         metrics.headers_ms = elapsed();
