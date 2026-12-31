@@ -74,6 +74,16 @@ export enum LLMFactory {
   Perplexity = 'Perplexity',
 }
 
+export const PaddleOCRAlgorithmOptions = [
+  'PaddleOCR-VL-1.8',
+  'PaddleOCR-VL-1.6',
+  'PaddleOCR-VL-1.5',
+  'PaddleOCR-VL',
+  'PP-OCRv6',
+  'PP-OCRv5',
+  'PP-StructureV3',
+].map((value) => ({ label: value, value }));
+
 // Please lowercase the file name
 export const IconMap = {
   [LLMFactory.TongYiQianWen]: 'tongyi-qianwen',

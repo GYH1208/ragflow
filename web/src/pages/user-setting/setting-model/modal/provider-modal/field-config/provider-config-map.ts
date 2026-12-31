@@ -1,5 +1,5 @@
 import { FormFieldType } from '@/components/dynamic-form';
-import { LLMFactory } from '@/constants/llm';
+import { LLMFactory, PaddleOCRAlgorithmOptions } from '@/constants/llm';
 import type { ProviderConfig } from '../types';
 import { buildModelInfoFromValues } from './utils';
 
@@ -743,16 +743,9 @@ export const ProviderConfigMap: Record<string, ProviderConfig> = {
         label: 'paddleocrAlgorithm',
         type: FormFieldType.Select,
         required: false,
-        defaultValue: 'PaddleOCR-VL',
+        defaultValue: PaddleOCRAlgorithmOptions[0].value,
         placeholder: 'paddleocrSelectAlgorithm',
-        options: [
-          { label: 'PaddleOCR-VL-1.6', value: 'PaddleOCR-VL-1.6' },
-          { label: 'PaddleOCR-VL-1.5', value: 'PaddleOCR-VL-1.5' },
-          { label: 'PaddleOCR-VL', value: 'PaddleOCR-VL' },
-          { label: 'PP-OCRv6', value: 'PP-OCRv6' },
-          { label: 'PP-OCRv5', value: 'PP-OCRv5' },
-          { label: 'PP-StructureV3', value: 'PP-StructureV3' },
-        ],
+        options: PaddleOCRAlgorithmOptions,
       },
     ],
     verifyTransform: (values) => {

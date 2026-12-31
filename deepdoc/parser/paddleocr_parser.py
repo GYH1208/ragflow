@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass, field, fields
 from io import BytesIO
 from os import PathLike
 from pathlib import Path
-from typing import Any, Callable, ClassVar, Literal, Optional, Union, Tuple, List
+from typing import Any, Callable, ClassVar, Literal, Optional, Union, Tuple, List, get_args
 
 import numpy as np
 import pdfplumber
@@ -45,18 +45,11 @@ except Exception:
 from deepdoc.parser.utils import extract_pdf_outlines
 
 
-AlgorithmType = Literal["PaddleOCR-VL", "PaddleOCR-VL-1.6", "PP-OCRv5", "PP-OCRv6", "PP-StructureV3", "PaddleOCR-VL-1.5"]
+AlgorithmType = Literal["PaddleOCR-VL", "PaddleOCR-VL-1.8", "PaddleOCR-VL-1.6", "PaddleOCR-VL-1.5", "PP-OCRv5", "PP-OCRv6", "PP-StructureV3"]
 SectionTuple = tuple[str, ...]
 TableTuple = tuple[str, ...]
 ParseResult = tuple[list[SectionTuple], list[TableTuple]]
-SUPPORTED_PADDLEOCR_ALGORITHMS: tuple[AlgorithmType, ...] = (
-    "PaddleOCR-VL",
-    "PaddleOCR-VL-1.6",
-    "PP-OCRv5",
-    "PP-OCRv6",
-    "PP-StructureV3",
-    "PaddleOCR-VL-1.5",
-)
+SUPPORTED_PADDLEOCR_ALGORITHMS: tuple[AlgorithmType, ...] = get_args(AlgorithmType)
 
 
 _MARKDOWN_IMAGE_PATTERN = re.compile(
@@ -218,6 +211,7 @@ class PaddleOCRParser(RAGFlowPdfParser):
 
     _ALGORITHM_FIELD_MAPPINGS: ClassVar[dict[str, dict[str, str]]] = {
         "PaddleOCR-VL": _VL_FIELD_MAPPING,
+        "PaddleOCR-VL-1.8": _VL_FIELD_MAPPING,
         "PP-OCRv5": _VL_FIELD_MAPPING,
         "PP-StructureV3": _VL_FIELD_MAPPING,
         "PaddleOCR-VL-1.5": _VL_FIELD_MAPPING,
