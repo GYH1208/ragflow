@@ -99,15 +99,23 @@ export const useFetchAddedProviders = () => {
   return { data, loading };
 };
 
-export const useFetchAllAddedModels = (modelType?: string) => {
+export const useFetchAllAddedModels = (
+  modelType?: string,
+  datasetId?: string,
+) => {
   const { data, isFetching: loading } = useQuery<IAddedModel[]>({
-    queryKey: LlmKeys.allModels(modelType),
+    queryKey: datasetId
+      ? [...LlmKeys.allModels(modelType), datasetId]
+      : LlmKeys.allModels(modelType),
     initialData: [],
     gcTime: 0,
     queryFn: async () => {
       const params: IListAllModelsRequestParams = {};
       if (modelType) {
         params.type = modelType;
+      }
+      if (datasetId) {
+        params.dataset_id = datasetId;
       }
       const { data } = await llmService.listAllAddedModels({ params }, true);
 

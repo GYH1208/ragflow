@@ -63,6 +63,7 @@ export interface IEditInstanceModelRequestBody {
 }
 
 export interface IListAllModelsRequestParams {
+  dataset_id?: string;
   type?: string;
 }
 

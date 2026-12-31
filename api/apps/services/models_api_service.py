@@ -313,6 +313,34 @@ def list_tenant_added_models(tenant_id: str, model_type_filter: str=None):
     ensure_paddleocr_from_env(tenant_id)
     ensure_opendataloader_from_env(tenant_id)
 
+    return _list_configured_models(tenant_id, model_type_filter)
+
+
+def list_dataset_rerank_models(user_id: str, dataset_id: str):
+    """Only expose model selection fields for a dataset the caller can read."""
+    from api.db.services.knowledgebase_service import KnowledgebaseService
+    from api.db.services.team_service import TeamAuthorizationService
+
+    found, kb = KnowledgebaseService.get_by_id(dataset_id)
+    if not found or not TeamAuthorizationService.can_access_kb(user_id, kb):
+        return False, "Dataset unavailable or access denied."
+    return True, configured_rerank_models(kb.tenant_id)
+
+
+def configured_rerank_models(owner_id: str) -> list[dict]:
+    _, models = _list_configured_models(owner_id, LLMType.RERANK.value, active_only=True)
+    return [
+        {
+            "name": model["name"],
+            "instance_name": model["instance_name"],
+            "provider_name": model["provider_name"],
+            "model_type": [LLMType.RERANK.value],
+        }
+        for model in models if LLMType.RERANK.value in model["model_type"]
+    ]
+
+
+def _list_configured_models(tenant_id: str, model_type_filter: str | None, *, active_only: bool = False):
     if model_type_filter:
         model_type_filter = model_type_filter.lower()
 
@@ -322,6 +350,8 @@ def list_tenant_added_models(tenant_id: str, model_type_filter: str=None):
 
     provider_ids = [provider.id for provider in providers]
     instances = TenantModelInstanceService.get_by_provider_ids(provider_ids)
+    if active_only:
+        instances = [instance for instance in instances if instance.status == ActiveStatusEnum.ACTIVE.value]
     if not instances:
         return True, []
     provider_instance_map: dict = {}
@@ -418,6 +448,6 @@ def list_tenant_added_models(tenant_id: str, model_type_filter: str=None):
                     "instance_name": "default",
                 })
 
-    added_models.sort(key=lambda x: (factory_rank_mapping.get(x["provider_name"]), x["provider_name"], x["instance_name"]))
+    added_models.sort(key=lambda x: (factory_rank_mapping.get(x["provider_name"], 0), x["provider_name"], x["instance_name"]))
 
     return True, added_models

@@ -24,10 +24,14 @@ const DefaultRerankId = 'rerank_id';
 const DefaultTopK = 'top_k';
 
 interface RerankFormFieldProps {
+  datasetId?: string;
   name?: string;
 }
 
-function RerankFormField({ name = DefaultRerankId }: RerankFormFieldProps) {
+function RerankFormField({
+  name = DefaultRerankId,
+  datasetId,
+}: RerankFormFieldProps) {
   const form = useFormContext();
   const { t } = useTranslate('knowledgeDetails');
 
@@ -41,6 +45,7 @@ function RerankFormField({ name = DefaultRerankId }: RerankFormFieldProps) {
           <FormControl>
             <ModelTreeSelect
               modelTypes={['rerank']}
+              rerankDatasetId={datasetId}
               allowClear
               placeholder={t('rerankPlaceholder')}
               {...field}
@@ -59,10 +64,14 @@ export const rerankFormSchema = {
 };
 
 interface RerankFormFieldsProps {
+  datasetId?: string;
   prefix?: string;
 }
 
-export function RerankFormFields({ prefix = '' }: RerankFormFieldsProps) {
+export function RerankFormFields({
+  prefix = '',
+  datasetId,
+}: RerankFormFieldsProps) {
   const { watch } = useFormContext();
   const { t } = useTranslate('knowledgeDetails');
   const rerankIdName = prefixName(prefix, DefaultRerankId);
@@ -72,7 +81,7 @@ export function RerankFormFields({ prefix = '' }: RerankFormFieldsProps) {
 
   return (
     <>
-      <RerankFormField name={rerankIdName}></RerankFormField>
+      <RerankFormField name={rerankIdName} datasetId={datasetId} />
       {rerankId && (
         <SliderInputFormField
           name={topKName}

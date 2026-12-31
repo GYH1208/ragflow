@@ -96,6 +96,7 @@ export function buildModelTree(
 }
 
 export interface ModelTreeSelectProps {
+  rerankDatasetId?: string;
   modelTypes?: string[];
   value?: string;
   onChange?: (value: string) => void;
@@ -109,6 +110,7 @@ export interface ModelTreeSelectProps {
 }
 
 export function ModelTreeSelect({
+  rerankDatasetId,
   modelTypes = ModelTypeMap.llm_id,
   value,
   onChange,
@@ -120,7 +122,10 @@ export function ModelTreeSelect({
   renderSelected,
   testId,
 }: ModelTreeSelectProps) {
-  const { data: allAddedModels } = useFetchAllAddedModels();
+  const { data: allAddedModels } = useFetchAllAddedModels(
+    rerankDatasetId ? 'rerank' : undefined,
+    rerankDatasetId,
+  );
 
   const treeData = useMemo(
     () => buildModelTree(allAddedModels, modelTypes),

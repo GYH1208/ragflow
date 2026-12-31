@@ -21,7 +21,7 @@ from peewee import SqliteDatabase
 from api.apps.services import dataset_api_service, team_api_service
 from api.apps.services.dataset_api_service import update_dataset
 from api.db import TeamMemberState, TenantPermission
-from api.db.db_models import Connector2Kb, Document, Knowledgebase, Team, TeamMember, User
+from api.db.db_models import Connector, Connector2Kb, Document, Knowledgebase, Team, TeamMember, User
 from api.db.services.knowledgebase_service import KnowledgebaseService
 from api.db.services.team_service import TeamMemberService
 from common.constants import StatusEnum
@@ -115,7 +115,7 @@ class MultiTeamHarness:
 @pytest.fixture()
 def multi_team_harness(monkeypatch):
     database = SqliteDatabase(":memory:")
-    models = [User, Team, TeamMember, Knowledgebase, Document, Connector2Kb]
+    models = [User, Team, TeamMember, Knowledgebase, Document, Connector, Connector2Kb]
     with database.bind_ctx(models), database.connection_context():
         database.create_tables(models)
         monkeypatch.setattr(dataset_api_service, "DB", database)
@@ -208,3 +208,32 @@ def test_delete_team_rolls_back_dataset_unassignment_after_late_failure(multi_te
     assert [(document.id, document.kb_id, document.created_by) for document in documents] == [
         ("doc-kb-hr", "kb-hr", "admin-1")
     ]
+
+
+def test_team_rerank_list_respects_owner_and_membership_changes(multi_team_harness, monkeypatch):
+    from types import SimpleNamespace
+
+    from api.apps.services import models_api_service as models
+
+    h = multi_team_harness
+    h.create_team("team-1", "Team", owner="admin-1")
+    membership = h.add_active_member("team-1", "alice")
+    h.create_private_dataset("shared", owner="admin-1")
+    assert h.assign_dataset("shared", "team-1", owner="admin-1")[0]
+    provider = SimpleNamespace(id="p", provider_name="Tongyi-Qianwen")
+    instance = SimpleNamespace(id="i", instance_name="Qwen", provider_id="p", status="active", api_key="secret")
+    monkeypatch.setattr(models.TenantModelProviderService, "get_by_tenant_id", lambda owner: [provider] if owner == "admin-1" else [])
+    monkeypatch.setattr(models.TenantModelInstanceService, "get_by_provider_ids", lambda _: [instance])
+    monkeypatch.setattr(models.TenantModelService, "get_models_by_provider_ids_and_instance_ids", lambda *_: [])
+    monkeypatch.setattr(models, "FACTORY_LLM_INFOS", [{"name": provider.provider_name, "llm": [
+        {"llm_name": "qwen3-rerank", "model_type": "rerank"}, {"llm_name": "chat", "model_type": "chat"}
+    ]}])
+    expected = [{"name": "qwen3-rerank", "instance_name": "Qwen", "provider_name": provider.provider_name, "model_type": ["rerank"]}]
+    assert models.list_dataset_rerank_models("alice", "shared") == (True, expected)
+    assert models.list_dataset_rerank_models("admin-1", "shared") == (True, expected)
+    assert not models.list_dataset_rerank_models("bob", "shared")[0]
+    assert not asyncio.run(update_dataset("alice", "shared", {"permission": "me"}))[0]
+    instance.status = "inactive"
+    assert models.list_dataset_rerank_models("alice", "shared") == (True, [])
+    membership.delete_instance()
+    assert not models.list_dataset_rerank_models("alice", "shared")[0]

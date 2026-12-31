@@ -1583,7 +1583,6 @@ async def search_datasets(tenant_id: str, req: dict):
     from api.db.services.doc_metadata_service import DocMetadataService
     from api.db.services.llm_service import LLMBundle
     from api.db.services.search_service import SearchService
-    from api.db.services.user_service import UserTenantService
     from common.constants import LLMType
     from common.metadata_utils import apply_meta_data_filter
     from rag.app.tag import label_question
@@ -1607,15 +1606,15 @@ async def search_datasets(tenant_id: str, req: dict):
         len(question),
     )
 
-    # Access check for all datasets
-    for kb_id in kb_ids:
-        if not KnowledgebaseService.accessible(kb_id, tenant_id):
-            logging.warning("search_datasets access denied: dataset=%s tenant=%s", kb_id, tenant_id)
-            return False, f"Only owner of dataset {kb_id} authorized for this operation."
-
-    kbs = KnowledgebaseService.get_by_ids(kb_ids)
-    if not kbs:
-        return False, "Datasets not found!"
+    # The current team membership and KB assignment authorize this request.
+    # Use only the owners of the checked datasets to select search indexes.
+    kb_ids = list(dict.fromkeys(kb_ids))
+    by_id = {kb.id: kb for kb in KnowledgebaseService.get_by_ids(kb_ids)}
+    if not kb_ids or any(kid not in by_id or not TeamAuthorizationService.can_access_kb(tenant_id, by_id[kid]) for kid in kb_ids):
+        return False, "Dataset unavailable or access denied."
+    kbs = [by_id[kid] for kid in kb_ids]
+    tenant_ids = list(dict.fromkeys(kb.tenant_id for kb in kbs))
+    kb = kbs[0]
 
     # All datasets must use the same embedding model
     embd_nms = list(set([split_model_name(kb.embd_id)[0] for kb in kbs]))
@@ -1662,8 +1661,8 @@ async def search_datasets(tenant_id: str, req: dict):
     else:
         meta_data_filter = req.get("meta_data_filter") or {}
         if meta_data_filter.get("method") in ["auto", "semi_auto"]:
-            chat_model_config = get_tenant_default_model_by_type(tenant_id, LLMType.CHAT)
-            chat_mdl = LLMBundle(tenant_id, chat_model_config)
+            chat_model_config = get_tenant_default_model_by_type(kb.tenant_id, LLMType.CHAT)
+            chat_mdl = LLMBundle(kb.tenant_id, chat_model_config)
 
     if meta_data_filter:
         logging.debug(f"Metadata filter: {meta_data_filter}, question: {question}, chat_mdl={'None' if chat_mdl is None else chat_mdl.llm_name}")
@@ -1677,16 +1676,6 @@ async def search_datasets(tenant_id: str, req: dict):
             metas_loader=lambda: DocMetadataService.get_flatted_meta_by_kbs(kb_ids),
         )
 
-    tenant_ids = []
-    tenants = UserTenantService.query(user_id=tenant_id)
-    for tenant in tenants:
-        if any(KnowledgebaseService.query(tenant_id=tenant.tenant_id, id=kb_id) for kb_id in kb_ids):
-            tenant_ids.append(tenant.tenant_id)
-            break
-    else:
-        return False, "Only owner of datasets authorized for this operation."
-
-    kb = kbs[0]
     _question = question
     if langs:
         _question = await cross_languages(kb.tenant_id, None, _question, langs)
@@ -1699,6 +1688,15 @@ async def search_datasets(tenant_id: str, req: dict):
     rerank_mdl = None
     rerank_id = search_config.get("rerank_id") or req.get("rerank_id")
     if rerank_id:
+        if tenant_id != kb.tenant_id:
+            from api.apps.services.models_api_service import configured_rerank_models
+
+            name, instance, provider = split_model_name(rerank_id)
+            if not any(
+                (model["name"].split("__")[0], model["instance_name"], model["provider_name"]) == (name, instance, provider)
+                for model in configured_rerank_models(kb.tenant_id)
+            ):
+                return False, "Rerank model unavailable for this dataset."
         rerank_model_config = get_model_config_from_provider_instance(kb.tenant_id, LLMType.RERANK.value, rerank_id)
         rerank_mdl = LLMBundle(kb.tenant_id, rerank_model_config)
 
@@ -1726,7 +1724,7 @@ async def search_datasets(tenant_id: str, req: dict):
 
     if use_kg:
         try:
-            default_chat_model_config = get_tenant_default_model_by_type(tenant_id, LLMType.CHAT)
+            default_chat_model_config = get_tenant_default_model_by_type(kb.tenant_id, LLMType.CHAT)
             ck = await settings.kg_retriever.retrieval(_question, tenant_ids, kb_ids, embd_mdl, LLMBundle(kb.tenant_id, default_chat_model_config))
             if ck["content_with_weight"]:
                 ranks["chunks"].insert(0, ck)

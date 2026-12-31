@@ -670,3 +670,59 @@ def test_dataset_detail_returns_team_fields(monkeypatch):
     assert result["team_id"] == "team-1"
     assert result["team_name"] == "Finance"
     assert team_calls == [["team-1"]]
+
+
+def _shared_retrieval_fixture(monkeypatch):
+    from api.apps.services import models_api_service
+
+    dataset = _dataset(permission="team", team_id="team-1")
+    monkeypatch.setattr(KnowledgebaseService, "get_by_id", lambda kb_id: (True, dataset))
+    monkeypatch.setattr(KnowledgebaseService, "get_by_ids", lambda ids: [dataset])
+    monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda uid: ["team-1"] if uid == "member" else [])
+    monkeypatch.setattr(TeamService, "get_owned_team", lambda team_id, owner_id: object() if (team_id, owner_id) == ("team-1", "owner-1") else None)
+
+    def configured(owner_id, model_type_filter, **kwargs):
+        assert (owner_id, model_type_filter) == ("owner-1", "rerank")
+        return True, [dict(name="qwen3-rerank", model_type=["rerank"], provider_name="Tongyi-Qianwen", instance_name="Qwen", api_key="private")]
+
+    monkeypatch.setattr(models_api_service, "_list_configured_models", configured)
+    return dataset
+
+
+def test_shared_retrieval_only_exposes_authorized_model_names(monkeypatch):
+    from api.apps.services import models_api_service
+
+    kb = _shared_retrieval_fixture(monkeypatch)
+    ok, models = models_api_service.list_dataset_rerank_models("member", kb.id)
+    assert ok and models == [{"name": "qwen3-rerank", "model_type": ["rerank"], "provider_name": "Tongyi-Qianwen", "instance_name": "Qwen"}]
+    assert not models_api_service.list_dataset_rerank_models("outsider", kb.id)[0]
+    kb.permission = "me"
+    assert not models_api_service.list_dataset_rerank_models("member", kb.id)[0]
+
+
+@pytest.mark.asyncio
+async def test_team_retrieval_uses_authorized_owner_and_test_settings(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from api.db.services.llm_service import LLMBundle
+    from api.db.services.user_service import UserTenantService
+    from rag.app import tag
+
+    kb = _shared_retrieval_fixture(monkeypatch)
+    monkeypatch.setattr(UserTenantService, "query", lambda **kwargs: [])
+    monkeypatch.setattr(tag, "label_question", lambda *_: {})
+    monkeypatch.setattr(dataset_api_service, "get_model_config_from_provider_instance", lambda owner, kind, model: (owner, model))
+    monkeypatch.setattr(LLMBundle, "__init__", lambda self, owner, config: setattr(self, "source", (owner, config)))
+    retriever = SimpleNamespace(retrieval=AsyncMock(return_value={"chunks": []}), retrieval_by_children=lambda rows, _: rows)
+    monkeypatch.setattr(dataset_api_service.settings, "retriever", retriever, raising=False)
+    req = dict(dataset_ids=[kb.id], question="test", similarity_threshold=0.41, vector_similarity_weight=0.72,
+               top_k=12, size=20, rerank_id="qwen3-rerank@Qwen@Tongyi-Qianwen")
+    ok, result = await dataset_api_service.search_datasets("member", req)
+    assert ok, result
+    args, kwargs = retriever.retrieval.call_args
+    assert args[2:8] == (["owner-1"], [kb.id], 1, 20, 0.41, 0.72)
+    assert kwargs["top"] == 12
+    assert kwargs["rerank_mdl"].source == ("owner-1", ("owner-1", req["rerank_id"]))
+    assert not (await dataset_api_service.search_datasets("outsider", req))[0]
+    assert not (await dataset_api_service.search_datasets("member", dict(req, rerank_id="disabled@Qwen@Tongyi-Qianwen")))[0]
+    retriever.retrieval.assert_awaited_once()

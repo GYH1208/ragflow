@@ -10,17 +10,11 @@ import {
   MetadataFilter,
   MetadataFilterSchema,
 } from '@/components/metadata-filter';
-import {
-  RerankFormFields,
-  initialTopKValue,
-  topKSchema,
-} from '@/components/rerank';
+import { RerankFormFields, initialTopKValue } from '@/components/rerank';
 import {
   SimilaritySliderFormField,
   initialSimilarityThresholdValue,
   initialVectorSimilarityWeightValue,
-  similarityThresholdSchema,
-  vectorSimilarityWeightSchema,
 } from '@/components/similarity-slider';
 import { TopSelectFormItem } from '@/components/top-select';
 import { ButtonLoading } from '@/components/ui/button';
@@ -34,10 +28,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { UseKnowledgeGraphFormField } from '@/components/use-knowledge-graph-item';
 import { useTestRetrieval } from '@/hooks/use-knowledge-request';
+import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 import { ITestRetrievalRequestBody } from '@/interfaces/request/knowledge';
 import { trim } from 'lodash';
 import { Send } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
@@ -46,26 +41,56 @@ type TestingFormProps = Pick<
   'loading' | 'refetch' | 'setValues'
 >;
 
-export default function TestingForm({
+// Keep test preferences local to this user and dataset. Never cache queries or filters.
+const testPreferences = z.object({
+  similarity_threshold: z.number().min(0).max(1),
+  vector_similarity_weight: z.number().min(0).max(1),
+  rerank_id: z.string().optional(),
+  top_k: z.number().min(1).max(2048).optional(),
+  use_kg: z.boolean().optional(),
+  cross_languages: z.array(z.string()).optional(),
+  size: z.number().optional(),
+});
+
+export default function TestingForm(props: TestingFormProps) {
+  const { id } = useParams();
+  const { data: user } = useFetchUserInfo();
+  if (!id || !user?.id) return null;
+  const storageKey = `retrieval-test:${user.id}:${id}`;
+  return (
+    <DatasetTestingForm
+      key={storageKey}
+      storageKey={storageKey}
+      knowledgeBaseId={id}
+      {...props}
+    />
+  );
+}
+
+function DatasetTestingForm({
+  storageKey,
+  knowledgeBaseId,
   loading,
   refetch,
   setValues,
-}: TestingFormProps) {
+}: TestingFormProps & { storageKey: string; knowledgeBaseId: string }) {
   const { t } = useTranslation();
-  const { id } = useParams();
-  const knowledgeBaseId = id;
+  const [preferences] = useState(() => {
+    try {
+      return testPreferences.safeParse(
+        JSON.parse(sessionStorage.getItem(storageKey) ?? 'null'),
+      ).data;
+    } catch {
+      return undefined;
+    }
+  });
 
-  const formSchema = z.object({
+  const formSchema = testPreferences.extend({
     question: z.string().min(1, {
       message: t('knowledgeDetails.testTextPlaceholder'),
     }),
-    ...similarityThresholdSchema,
-    ...vectorSimilarityWeightSchema,
-    ...topKSchema,
-    use_kg: z.boolean().optional(),
     dataset_ids: z.array(z.string()).optional(),
     ...MetadataFilterSchema,
-    size: z.number().optional(),
   });
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -77,6 +102,7 @@ export default function TestingForm({
       use_kg: false,
       dataset_ids: [knowledgeBaseId],
       size: 10,
+      ...preferences,
     },
   });
 
@@ -87,6 +113,21 @@ export default function TestingForm({
   useEffect(() => {
     setValues(values as ITestRetrievalRequestBody);
   }, [setValues, values]);
+
+  useEffect(() => {
+    const subscription = form.watch((current, { name }) => {
+      if (!name || !(name in testPreferences.shape)) return;
+      const parsed = testPreferences.safeParse(current);
+      if (parsed.success) {
+        try {
+          sessionStorage.setItem(storageKey, JSON.stringify(parsed.data));
+        } catch {
+          // Storage may be unavailable; the test form still works in memory.
+        }
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, storageKey]);
 
   function onSubmit() {
     refetch();
@@ -103,7 +144,7 @@ export default function TestingForm({
             <SimilaritySliderFormField
               isTooltipShown={true}
             ></SimilaritySliderFormField>
-            <RerankFormFields></RerankFormFields>
+            <RerankFormFields datasetId={knowledgeBaseId} />
             <UseKnowledgeGraphFormField name="use_kg"></UseKnowledgeGraphFormField>
             <CrossLanguageFormField
               name={'cross_languages'}
