@@ -428,14 +428,20 @@ def get_dataset(dataset_id: str, tenant_id: str):
     if not dataset_id:
         return False, 'Lack of "Dataset ID"'
 
-    if not KnowledgebaseService.accessible(dataset_id, tenant_id):
+    ok, kb = KnowledgebaseService.get_by_id(dataset_id)
+    if not ok or not TeamAuthorizationService.can_access_kb(tenant_id, kb):
         return False, f"User '{tenant_id}' lacks permission for dataset '{dataset_id}'"
 
-    ok, kb = KnowledgebaseService.get_by_id(dataset_id)
-    if not ok:
-        return False, "Invalid Dataset ID"
-
     response_data = _serialize_dataset(kb)
+    if tenant_id != kb.tenant_id:
+        # Match the owner used by parsing workers. Never return credentials or
+        # copy the owner's model configuration into the member's account.
+        owner = TenantService.get_or_none(id=kb.tenant_id, status=StatusEnum.VALID.value)
+        response_data["model_defaults"] = {
+            "embd_id": owner.embd_id if owner else "",
+            "llm_id": owner.llm_id if owner else "",
+            "parser_ids": owner.parser_ids if owner else "",
+        }
     response_data["size"] = DocumentService.get_total_size_by_kb_id(dataset_id)
     response_data["connectors"] = list(Connector2KbService.list_connectors(dataset_id))
     return True, response_data

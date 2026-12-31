@@ -44,7 +44,10 @@ import {
   IMetaDataReturnJSONSettings,
 } from '../../components/metedata/interface';
 import { ManageMetadataModal } from '../../components/metedata/manage-modal';
-import { useKnowledgeBaseContext } from '../../contexts/knowledge-base-context';
+import {
+  useKnowledgeBaseContext,
+  useOptionalKnowledgeBaseContext,
+} from '../../contexts/knowledge-base-context';
 import {
   useHandleKbEmbedding,
   useHasParsedDocument,
@@ -112,6 +115,8 @@ export const EmbeddingSelect = ({
   disabled?: boolean;
   testId?: string;
 }) => {
+  const inheritedModel =
+    useOptionalKnowledgeBaseContext()?.knowledgeBase?.model_defaults?.embd_id;
   const { t } = useTranslate('knowledgeConfiguration');
   const form = useFormContext();
   const { handleChange } = useHandleKbEmbedding();
@@ -144,7 +149,7 @@ export const EmbeddingSelect = ({
           }
         }}
         disabled={disabled && !isEdit}
-        value={field.value}
+        value={field.value || inheritedModel}
         placeholder={t('embeddingModelPlaceholder')}
         testId={testId}
       />
@@ -542,6 +547,8 @@ export const LLMSelect = ({
   name?: string;
   disabled?: boolean;
 }) => {
+  const inheritedModel =
+    useOptionalKnowledgeBaseContext()?.knowledgeBase?.model_defaults?.llm_id;
   const { t } = useTranslate('knowledgeConfiguration');
   return (
     <ModelTreeSelect
@@ -550,7 +557,7 @@ export const LLMSelect = ({
         field.onChange(value);
       }}
       disabled={disabled && !isEdit}
-      value={field.value}
+      value={field.value || inheritedModel}
       placeholder={t('embeddingModelPlaceholder')}
     />
   );

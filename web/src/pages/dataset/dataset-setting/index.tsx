@@ -14,7 +14,6 @@ import { Form } from '@/components/ui/form';
 import { FormLayout } from '@/constants/form';
 import { DocumentParserType, ParseType } from '@/constants/knowledge';
 import { PermissionRole } from '@/constants/permission';
-import { DatasetModelContext } from '@/hooks/use-llm-request';
 import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 import { IConnector, IDataset } from '@/interfaces/database/dataset';
 import { useDataSourceInfo } from '@/pages/user-setting/data-source/constant';
@@ -72,14 +71,10 @@ export default function DatasetSettings() {
 
   const isOwner = user?.id === knowledgeBase.tenant_id;
   return (
-    <DatasetModelContext.Provider
-      value={isOwner ? undefined : knowledgeBase.id}
-    >
-      <SettingsForm
-        key={knowledgeBase.id}
-        canManageSharing={isOwner && Boolean(user?.is_superuser)}
-      />
-    </DatasetModelContext.Provider>
+    <SettingsForm
+      key={knowledgeBase.id}
+      canManageSharing={isOwner && Boolean(user?.is_superuser)}
+    />
   );
 }
 

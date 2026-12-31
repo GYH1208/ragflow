@@ -10,6 +10,7 @@ export const useWarnEmptyModel = (
   embdId?: string,
   llmId?: string,
   loading?: boolean,
+  sharedDataset = false,
 ) => {
   const { t } = useTranslation();
   const warnedRef = useRef(false);
@@ -30,16 +31,30 @@ export const useWarnEmptyModel = (
         content: (
           <div
             dangerouslySetInnerHTML={{
-              __html: DOMPurify.sanitize(t('setting.modelProvidersWarn')),
+              __html: DOMPurify.sanitize(
+                t(
+                  sharedDataset
+                    ? 'setting.sharedDatasetModelWarn'
+                    : 'setting.modelProvidersWarn',
+                ),
+              ),
             }}
           ></div>
         ),
         closable: false,
         showCancel: false,
         onOk() {
-          navigateToModelSetting();
+          if (!sharedDataset) navigateToModelSetting();
         },
       });
     }
-  }, [showEmptyModelWarn, embdId, llmId, loading, navigateToModelSetting, t]);
+  }, [
+    showEmptyModelWarn,
+    embdId,
+    llmId,
+    loading,
+    sharedDataset,
+    navigateToModelSetting,
+    t,
+  ]);
 };

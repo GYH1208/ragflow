@@ -23,8 +23,12 @@ export const KnowledgeBaseProvider: React.FC<{
 };
 
 // eslint-disable-next-line react-refresh/only-export-components
+export const useOptionalKnowledgeBaseContext = () =>
+  useContext(KnowledgeBaseContext);
+
+// eslint-disable-next-line react-refresh/only-export-components
 export const useKnowledgeBaseContext = (): KnowledgeBaseContextType => {
-  const context = useContext(KnowledgeBaseContext);
+  const context = useOptionalKnowledgeBaseContext();
   if (context === undefined) {
     throw new Error(
       'useKnowledgeBaseContext must be used within a KnowledgeBaseProvider',

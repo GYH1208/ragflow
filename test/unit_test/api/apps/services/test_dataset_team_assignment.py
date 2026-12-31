@@ -660,7 +660,10 @@ def test_list_owner_filter_does_not_replace_active_team_visibility(monkeypatch):
 def test_dataset_detail_returns_team_fields(monkeypatch):
     dataset = _dataset(permission=TenantPermission.TEAM.value, team_id="team-1")
     team_calls = _stub_team_queries(monkeypatch, {"team-1": "Finance"})
-    monkeypatch.setattr(KnowledgebaseService, "accessible", lambda *_args: True)
+    monkeypatch.setattr(TeamMemberService, "active_team_ids", lambda uid: ["team-1"] if uid == "member-1" else [])
+    monkeypatch.setattr(TeamService, "get_owned_team", lambda team_id, owner_id: object())
+    owner = SimpleNamespace(embd_id="owner-embedding", llm_id="owner-chat", parser_ids="naive:General", api_key="private")
+    monkeypatch.setattr(TenantService, "get_or_none", lambda **kw: owner if kw["id"] == dataset.tenant_id else None)
     monkeypatch.setattr(KnowledgebaseService, "get_by_id", lambda _dataset_id: (True, dataset))
     monkeypatch.setattr(DocumentService, "get_total_size_by_kb_id", lambda _dataset_id: 0)
     monkeypatch.setattr(Connector2KbService, "list_connectors", lambda _dataset_id: [])
@@ -671,6 +674,13 @@ def test_dataset_detail_returns_team_fields(monkeypatch):
     assert result["team_id"] == "team-1"
     assert result["team_name"] == "Finance"
     assert team_calls == [["team-1"]]
+    assert result["model_defaults"] == {"embd_id": "owner-embedding", "llm_id": "owner-chat", "parser_ids": "naive:General"}
+    owner.llm_id = "updated-chat"
+    assert get_dataset("kb-1", "member-1")[1]["model_defaults"]["llm_id"] == "updated-chat"
+    assert "model_defaults" not in get_dataset("kb-1", dataset.tenant_id)[1]
+    assert not get_dataset("kb-1", "outsider")[0]
+    dataset.permission = "me"
+    assert not get_dataset("kb-1", "member-1")[0]
 
 
 def _shared_retrieval_fixture(monkeypatch):

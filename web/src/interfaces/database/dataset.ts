@@ -22,6 +22,7 @@ export interface IDataset {
   created_by: string;
   description?: string;
   document_count: number;
+  model_defaults?: Pick<ITenantInfo, 'embd_id' | 'llm_id' | 'parser_ids'>;
   embedding_model: string;
   size?: number;
   graphrag_task_finish_at: string;

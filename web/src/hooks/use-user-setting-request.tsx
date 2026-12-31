@@ -14,6 +14,7 @@ import {
   IUpdateAPIKeyRequest,
 } from '@/interfaces/request/system';
 import { DEFAULT_LANGUAGE_CODE, supportedLanguages } from '@/locales/config';
+import { useOptionalKnowledgeBaseContext } from '@/pages/dataset/contexts/knowledge-base-context';
 import userService, {
   addTenantUser,
   agreeTenant,
@@ -74,9 +75,11 @@ export const useFetchUserInfo = (): ResponseGetType<IUserInfo> => {
 // Stop using this interface to retrieve the default model; instead, directly call `useFetchDefaultModelDictionary`.
 export const useFetchTenantInfo = (
   showEmptyModelWarn = false,
+  enabled = true,
 ): ResponseGetType<ITenantInfo> => {
   const { data, isFetching: loading } = useQuery({
     queryKey: [UserSettingApiAction.TenantInfo, showEmptyModelWarn],
+    enabled,
     initialData: {},
     gcTime: 0,
     queryFn: async () => {
@@ -95,7 +98,12 @@ export const useFetchTenantInfo = (
     },
   });
 
-  useWarnEmptyModel(showEmptyModelWarn, data?.embd_id, data?.llm_id, loading);
+  useWarnEmptyModel(
+    enabled && showEmptyModelWarn,
+    data?.embd_id,
+    data?.llm_id,
+    loading,
+  );
 
   return { data, loading };
 };
@@ -104,7 +112,19 @@ export const useSelectParserList = (): Array<{
   value: string;
   label: string;
 }> => {
-  const { data: tenantInfo } = useFetchTenantInfo(true);
+  const context = useOptionalKnowledgeBaseContext();
+  const dataset = context?.knowledgeBase;
+  const defaults = dataset?.model_defaults;
+  const needsPersonalSettings = !context || (!!dataset?.id && !defaults);
+  const { data: personal } = useFetchTenantInfo(true, needsPersonalSettings);
+  useWarnEmptyModel(
+    !!defaults,
+    dataset?.embedding_model || defaults?.embd_id,
+    dataset?.parser_config?.llm_id || defaults?.llm_id,
+    false,
+    true,
+  );
+  const tenantInfo = defaults ?? (needsPersonalSettings ? personal : undefined);
   const { t } = useTranslation();
 
   const defaultParsers = useMemo(
