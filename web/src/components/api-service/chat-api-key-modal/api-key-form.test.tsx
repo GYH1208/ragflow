@@ -164,7 +164,7 @@ describe('ApiKeyForm', () => {
     });
   });
 
-  it('locks the type while editing and preserves unrestricted full-key scope', () => {
+  it('allows editing the type and preserves unchanged unrestricted full-key scope', () => {
     const onSubmit = jest.fn();
     render(
       <ApiKeyForm
@@ -189,7 +189,7 @@ describe('ApiKeyForm', () => {
       />,
     );
 
-    expect(screen.getByLabelText('Access type')).toBeDisabled();
+    expect(screen.getByLabelText('Access type')).toBeEnabled();
     expect(screen.getByLabelText('Dataset scope')).toHaveValue('all');
     expect(screen.queryByLabelText('Datasets')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Expiry')).not.toBeInTheDocument();

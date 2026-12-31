@@ -1,3 +1,13 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +23,7 @@ import { type FormEvent, useMemo, useState } from 'react';
 export type APIKeyFormValues = {
   name: string;
   key_type?: APIKeyType;
+  confirm_full_access?: boolean;
   allowed_dataset_ids?: string[];
   expires_in_days?: APIKeyExpiryDays | null;
   enabled: boolean;
@@ -42,7 +53,9 @@ const ApiKeyForm = ({ token, loading, onCancel, onSubmit }: Props) => {
   const [datasetIds, setDatasetIds] = useState<string[]>(
     token && 'allowed_dataset_ids' in token ? token.allowed_dataset_ids : [],
   );
-  const [expiry, setExpiry] = useState<ExpirySelection>(token ? '' : '90');
+  const keepExpiry = initialType === 'retrieval';
+  const [expiry, setExpiry] = useState<ExpirySelection>(keepExpiry ? '' : '90');
+  const [pendingUpgrade, setPendingUpgrade] = useState<APIKeyFormValues>();
   const [scope, setScope] = useState<'all' | 'selected'>(
     token && !datasetIds.length ? 'all' : 'selected',
   );
@@ -92,16 +105,20 @@ const ApiKeyForm = ({ token, loading, onCancel, onSubmit }: Props) => {
     }
 
     const values: APIKeyFormValues = { name: trimmedName, enabled };
-    if (!editing) {
+    if (keyType !== initialType) {
       values.key_type = keyType;
     }
     values.allowed_dataset_ids =
       keyType === 'retrieval' || scope === 'selected' ? datasetIds : [];
     if (keyType === 'retrieval') {
-      if (!editing || expiry) {
+      if (expiry) {
         values.expires_in_days =
           expiry === 'forever' ? null : (Number(expiry) as APIKeyExpiryDays);
       }
+    }
+    if (initialType === 'retrieval' && keyType === 'full_access') {
+      setPendingUpgrade(values);
+      return;
     }
     void onSubmit(values);
   };
@@ -126,10 +143,9 @@ const ApiKeyForm = ({ token, loading, onCancel, onSubmit }: Props) => {
           id="api-key-type"
           className="h-8 w-full rounded-md border border-border-button bg-bg-input px-3 text-sm"
           value={keyType}
-          disabled={editing}
           onChange={(event) => handleTypeChange(event.target.value)}
         >
-          <option value="">{t('apiKeySelectType')}</option>
+          {!editing && <option value="">{t('apiKeySelectType')}</option>}
           <option value="retrieval">{t('apiKeyRetrieval')}</option>
           <option value="full_access">{t('apiKeyFullAccess')}</option>
         </select>
@@ -186,7 +202,7 @@ const ApiKeyForm = ({ token, loading, onCancel, onSubmit }: Props) => {
               setExpiry(event.target.value as ExpirySelection)
             }
           >
-            {editing && (
+            {keepExpiry && (
               <option value="">
                 {t('apiKeyKeepCurrentExpiry', {
                   expiry:
@@ -238,6 +254,47 @@ const ApiKeyForm = ({ token, loading, onCancel, onSubmit }: Props) => {
           {editing ? t('apiKeySaveChanges') : t('apiKeyCreate')}
         </Button>
       </div>
+      <AlertDialog
+        open={Boolean(pendingUpgrade)}
+        onOpenChange={(open) => {
+          if (!open) setPendingUpgrade(undefined);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('apiKeyUpgradeTitle')}</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              {t('apiKeyUpgradeMessage', { name: pendingUpgrade?.name })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="max-h-48 overflow-auto break-words text-sm">
+            {pendingUpgrade?.allowed_dataset_ids?.length
+              ? pendingUpgrade.allowed_dataset_ids
+                  .map(
+                    (id) =>
+                      knowledgeOptions.find((item) => item.value === id)
+                        ?.label ?? id,
+                  )
+                  .join(', ')
+              : t('apiKeyFullAccessWarning')}
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('apiKeyCancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingUpgrade) {
+                  void onSubmit({
+                    ...pendingUpgrade,
+                    confirm_full_access: true,
+                  });
+                }
+              }}
+            >
+              {t('apiKeyUpgradeConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 };

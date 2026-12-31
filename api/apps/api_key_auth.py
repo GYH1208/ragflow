@@ -28,7 +28,6 @@ from rag.utils.redis_conn import REDIS_CONN
 
 
 KNOWLEDGE_RETRIEVE_SCOPE = "knowledge:retrieve"
-SCOPED_API_KEY_PREFIX = "ragflow-rk-"
 RETRIEVAL_QUOTA_CAPACITY = 60
 RETRIEVAL_QUOTA_REFILL_RATE = 1
 RETRIEVAL_QUOTA_COST = 1
@@ -76,25 +75,24 @@ def resolve_api_key(token: str, now: datetime | None = None) -> APIKeyContext | 
     if not isinstance(token, str) or not token:
         return None
 
-    if token.startswith(SCOPED_API_KEY_PREFIX):
-        scoped_record = _first_record(ScopedAPIToken, token)
-        if scoped_record is not None:
-            resolved_now = now or datetime.now(timezone.utc)
-            if resolved_now.tzinfo is None:
-                resolved_now = resolved_now.replace(tzinfo=timezone.utc)
-            else:
-                resolved_now = resolved_now.astimezone(timezone.utc)
-            allowlist = _validated_allowlist(scoped_record)
-            if not _is_enabled(scoped_record) or _is_expired(scoped_record, resolved_now) or allowlist is None:
-                return None
-            return APIKeyContext(
-                key_type=APIKeyType.RETRIEVAL,
-                tenant_id=scoped_record.tenant_id,
-                token=token,
-                record=scoped_record,
-                allowed_dataset_ids=allowlist,
-            )
-
+    # A type change preserves the token, so its original prefix is not authoritative.
+    scoped_record = _first_record(ScopedAPIToken, token)
+    if scoped_record is not None:
+        resolved_now = now or datetime.now(timezone.utc)
+        if resolved_now.tzinfo is None:
+            resolved_now = resolved_now.replace(tzinfo=timezone.utc)
+        else:
+            resolved_now = resolved_now.astimezone(timezone.utc)
+        allowlist = _validated_allowlist(scoped_record)
+        if not _is_enabled(scoped_record) or _is_expired(scoped_record, resolved_now) or allowlist is None:
+            return None
+        return APIKeyContext(
+            key_type=APIKeyType.RETRIEVAL,
+            tenant_id=scoped_record.tenant_id,
+            token=token,
+            record=scoped_record,
+            allowed_dataset_ids=allowlist,
+        )
     full_record = _first_record(APIToken, token)
     if full_record is None or not _is_enabled(full_record):
         return None

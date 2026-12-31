@@ -121,6 +121,28 @@ def test_usage_record_atomically_increments_and_replaces_latest_status_for_each_
     assert stored.last_result == "denied"
 
 
+def test_type_switch_preserves_creation_and_counts_in_flight_requests(token_case):
+    key_type, model, values = token_case
+    database = SqliteDatabase(":memory:")
+    target = ScopedAPIToken if model is APIToken else APIToken
+    with database.bind_ctx([model, target]), database.connection_context():
+        database.create_tables([model, target])
+        model.create(**{**values, "allowed_dataset_ids": ["dataset-1"], "enabled": False, "total_calls": 5})
+        model.update(create_time=1650000000000).execute()
+        original = model.get()
+        api_service.APIKeyUsageService.record(original.token, key_type, APIKeyLastResult.SUCCESS, True, datetime.now(UTC))
+        assert api_service.APITokenService.change_type(original, {"name": "Updated"})
+        assert not model.select().exists()
+        api_service.APIKeyUsageService.record(original.token, key_type, APIKeyLastResult.SUCCESS, True, datetime.now(UTC))
+        stored = target.get()
+        assert stored.token == original.token
+        assert stored.create_time == original.create_time == 1650000000000
+        assert stored.create_date == original.create_date
+        assert stored.total_calls == 7 and stored.retrieval_calls == 2
+        assert stored.allowed_dataset_ids == ["dataset-1"]
+        assert stored.name == "Updated" and not stored.enabled
+
+
 def test_usage_record_for_missing_token_is_a_no_op(token_case):
     key_type, model, create_values = token_case
     database = SqliteDatabase(":memory:")

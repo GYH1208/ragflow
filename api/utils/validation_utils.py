@@ -372,6 +372,8 @@ class CreateAPIKeyReq(Base):
 
 class UpdateAPIKeyReq(Base):
     token: APIKeyToken
+    key_type: Literal["full_access", "retrieval"] | None = None
+    confirm_full_access: bool = False
     name: APIKeyName | None = None
     allowed_dataset_ids: list[APIKeyDatasetID] | None = None
     expires_in_days: APIKeyExpiryDays = None
@@ -386,8 +388,12 @@ class UpdateAPIKeyReq(Base):
 
     @model_validator(mode="after")
     def validate_edit_fields(self):
-        if not (self.model_fields_set - {"token"}):
+        if not (self.model_fields_set - {"token", "confirm_full_access"}):
             raise ValueError("At least one API key field must be updated")
+        if "key_type" in self.model_fields_set and self.key_type is None:
+            raise ValueError("API key type cannot be null")
+        if self.confirm_full_access and self.key_type != "full_access":
+            raise ValueError("Confirmation requires a full-access request")
         if "name" in self.model_fields_set and self.name is None:
             raise ValueError("API key name cannot be null")
         if "allowed_dataset_ids" in self.model_fields_set and self.allowed_dataset_ids is None:

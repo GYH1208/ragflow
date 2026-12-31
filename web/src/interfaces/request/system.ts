@@ -11,6 +11,8 @@ export interface ICreateAPIKeyRequest {
 
 export interface IUpdateAPIKeyRequest {
   token: string;
+  key_type?: APIKeyType;
+  confirm_full_access?: boolean;
   name?: string;
   allowed_dataset_ids?: string[];
   expires_in_days?: APIKeyExpiryDays | null;

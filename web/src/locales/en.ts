@@ -1158,6 +1158,10 @@ This auto-tagging feature enhances retrieval by adding another layer of domain-s
       apiKeyScope: 'Dataset scope',
       apiKeyAllDatasets: 'All accessible datasets',
       apiKeySelectedDatasets: 'Selected datasets',
+      apiKeyUpgradeTitle: 'Switch to full access?',
+      apiKeyUpgradeMessage:
+        'The key for “{{name}}” will stay the same and will no longer expire. Everyone with this key will be able to upload, edit and delete documents within the following scope.',
+      apiKeyUpgradeConfirm: 'Confirm full access',
       apiKeyFullAccessScopedHelp:
         'This key can read and write selected datasets, including uploads and Q&A. Account, key and global resource management are unavailable.',
       apiKeyDatasetCount: '{{count}} knowledge bases',

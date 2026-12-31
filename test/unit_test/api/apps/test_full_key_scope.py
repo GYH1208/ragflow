@@ -7,7 +7,8 @@ import logging
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from contextlib import nullcontext
+from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -49,6 +50,11 @@ def environment(tmp_path, monkeypatch):
     db_instance = database
 
     class Base(peewee.Model):
+        create_time = peewee.BigIntegerField(null=True)
+        create_date = peewee.DateTimeField(null=True)
+        update_time = peewee.BigIntegerField(null=True)
+        update_date = peewee.DateTimeField(null=True)
+
         def to_dict(self):
             return self.__data__.copy()
 
@@ -59,7 +65,7 @@ def environment(tmp_path, monkeypatch):
         class Meta:
             database = db_instance
 
-    ns = {**vars(peewee), "DataBaseModel": Base, "LongTextField": peewee.TextField, "json_dumps": json.dumps, "json_loads": json.loads, "timezone": timezone}
+    ns = {**vars(peewee), "DataBaseModel": Base, "LongTextField": peewee.TextField, "json_dumps": json.dumps, "json_loads": json.loads, "datetime": datetime, "timezone": timezone}
     _definitions("api/db/db_models.py", {"JSONField", "UTCDateTimeField", "APIToken", "ScopedAPIToken"}, ns)
     full, retrieval = ns["APIToken"], ns["ScopedAPIToken"]
     database.create_tables([full, retrieval])
@@ -370,14 +376,17 @@ def management(environment, validation):
         "generate_confirmation_token": lambda: "unused-beta",
         "current_timestamp": lambda: 1,
         "datetime_format": str,
-        "_expiry_from_days": lambda days, now: None,
+        "timedelta": timedelta,
         "get_json_result": lambda **kwargs: jsonify(code=0, **kwargs),
         "_management_error": lambda code, message: (jsonify(code=int(code), message=message), int(code)),
         "_management_failure": lambda: (jsonify(code=500), 500),
         "validate_and_parse_json_request": validate,
         "KnowledgebaseService": SimpleNamespace(query=lambda **kwargs: [True] if kwargs["id"] == "allowed" else []),
     }
-    _definitions("api/apps/restful_apis/system_api.py", {"_record_data", "_serialize_api_key", "_datasets_belong_to_tenant", "new_token", "update_token"}, ns, undecorated=True)
+    services = dict(env.models, DB=env.db, CommonService=object, nullcontext=nullcontext)
+    _definitions("api/db/services/api_service.py", {"APITokenService"}, services)
+    ns["APITokenService"].change_type = services["APITokenService"].change_type
+    _definitions("api/apps/restful_apis/system_api.py", {"_expiry_from_days", "_record_data", "_serialize_api_key", "_datasets_belong_to_tenant", "new_token", "update_token"}, ns, undecorated=True)
     env.app.add_url_rule("/manage", "create_key", ns["new_token"], methods=["POST"])
     env.app.add_url_rule("/manage", "update_key", ns["update_token"], methods=["PATCH"])
     return env
@@ -414,3 +423,54 @@ async def test_retrieval_key_scope_cannot_be_reset_to_all_datasets(management):
     response = await management.client.patch("/manage", json={"token": "readonly", "allowed_dataset_ids": []})
     assert response.status_code == 400
     assert management.models["ScopedAPIToken"].get_by_id(("owner", "readonly")).allowed_dataset_ids == ["allowed"]
+
+
+async def test_type_switch_keeps_token_and_scope_and_requires_confirmation(management):
+    env = management
+    token = "ragflow-rk-original"
+    scoped = env.models["ScopedAPIToken"]
+    scoped.create(tenant_id="owner", name="Platform", token=token, allowed_dataset_ids=["allowed"], total_calls=11, retrieval_calls=7)
+    payload = {"token": token, "key_type": "full_access"}
+    assert (await env.client.patch("/manage", json=payload)).status_code == 400
+    payload["confirm_full_access"] = True
+    for invalid in ({"expires_in_days": 30}, {"allowed_dataset_ids": ["other"]}):
+        assert (await env.client.patch("/manage", json={**payload, **invalid})).status_code == 400
+    assert env.auth.resolve_api_key(token).key_type is APIKeyType.RETRIEVAL
+
+    response = await env.client.patch("/manage", json=payload)
+    assert response.status_code == 200
+    data = (await response.get_json())["data"]
+    assert data["token"] == token and data["key_type"] == "full_access"
+    assert data["total_calls"] == 11 and data["retrieval_calls"] == 7
+    assert data["expires_at"] is None and data["beta"]
+    assert not scoped.select().exists()
+    env.state.context = env.auth.resolve_api_key(token)
+    assert env.state.context.allowed_dataset_ids == {"allowed"}
+    assert (await env.client.post("/api/v1/datasets/allowed/documents")).status_code == 200
+    assert (await env.client.post("/api/v1/datasets/other/documents")).status_code == 403
+    assert (await env.client.get("/api/v1/system/tokens")).status_code == 403
+
+    response = await env.client.patch("/manage", json={"token": token, "key_type": "retrieval", "expires_in_days": 30})
+    assert response.status_code == 200
+    assert "beta" not in (await response.get_json())["data"]
+    env.state.context = env.auth.resolve_api_key(token)
+    assert env.state.context.key_type is APIKeyType.RETRIEVAL
+    assert env.state.context.record.expires_at > datetime.now(timezone.utc) + timedelta(days=29)
+    assert (await env.client.post("/api/v1/datasets/allowed/documents")).status_code == 403
+
+
+async def test_full_key_without_retrieval_prefix_can_be_downgraded(management):
+    response = await management.client.patch("/manage", json={"token": "scoped", "key_type": "retrieval", "expires_in_days": None})
+    assert response.status_code == 200
+    context = management.auth.resolve_api_key("scoped")
+    assert context.key_type is APIKeyType.RETRIEVAL
+    assert context.record.expires_at is None
+    assert context.allowed_dataset_ids == {"allowed"}
+
+
+async def test_type_switch_rolls_back_if_source_delete_fails(management):
+    management.db.execute_sql("CREATE TRIGGER reject_delete BEFORE DELETE ON api_token BEGIN SELECT RAISE(ABORT, 'stop'); END")
+    response = await management.client.patch("/manage", json={"token": "scoped", "key_type": "retrieval"})
+    assert response.status_code == 500
+    assert management.auth.resolve_api_key("scoped").key_type is APIKeyType.FULL_ACCESS
+    assert not management.models["ScopedAPIToken"].select().exists()

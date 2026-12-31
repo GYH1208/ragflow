@@ -340,6 +340,58 @@ describe('ChatApiKeyModal', () => {
     );
   });
 
+  it('confirms an upgrade before sending it with the original key and scope', async () => {
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Search client' }));
+    fireEvent.change(screen.getByLabelText('Access type'), {
+      target: { value: 'full_access' },
+    });
+    expect(screen.getByLabelText('Dataset scope')).toHaveValue('selected');
+    expect(screen.queryByLabelText('Expiry')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Product docs');
+    expect(dialog).toHaveTextContent('no longer expire');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(updateToken).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Confirm full access' }),
+    );
+    await waitFor(() =>
+      expect(updateToken).toHaveBeenCalledWith('ragflow-retrieval', {
+        name: 'Search client',
+        key_type: 'full_access',
+        confirm_full_access: true,
+        allowed_dataset_ids: ['dataset-1', 'dataset-2'],
+        enabled: true,
+      }),
+    );
+  });
+
+  it('requires a dataset and sends an expiry when switching to retrieval', async () => {
+    renderModal();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Admin CLI' }));
+    fireEvent.change(screen.getByLabelText('Access type'), {
+      target: { value: 'retrieval' },
+    });
+    expect(screen.getByLabelText('Expiry')).toHaveValue('90');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(updateToken).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Datasets' }));
+    fireEvent.click(screen.getByText('Product docs'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateToken).toHaveBeenCalledWith('ragflow-full', {
+        name: 'Admin CLI',
+        key_type: 'retrieval',
+        allowed_dataset_ids: ['dataset-1'],
+        expires_in_days: 90,
+        enabled: true,
+      }),
+    );
+  });
+
   it('supports enable, disable, and delete actions', () => {
     renderModal();
 
@@ -437,7 +489,7 @@ describe('ChatApiKeyModal', () => {
         'Preserve failed rename',
       ),
     );
-    expect(screen.getByLabelText('Access type')).toBeDisabled();
+    expect(screen.getByLabelText('Access type')).toBeEnabled();
   });
 });
 

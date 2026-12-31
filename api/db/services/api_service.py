@@ -27,6 +27,32 @@ from common.time_utils import current_timestamp, datetime_format
 class APITokenService(CommonService):
     model = APIToken
 
+    @staticmethod
+    def change_type(record, changes):
+        """Move a key between tables without rotating its credential or resetting usage."""
+        source = type(record)
+        target = ScopedAPIToken if source is APIToken else APIToken
+        db = source._meta.database
+        identity = (source.tenant_id == record.tenant_id) & (source.token == record.token)
+        with db.connection_context() if db.is_closed() else nullcontext(), db.atomic():
+            query = source.select().where(identity)
+            if db.for_update:
+                query = query.for_update()
+            current = query.get_or_none()
+            if current is None or target.select().where(target.token == record.token).exists():
+                return None
+            # Reject concurrent administrator edits, but include calls made since validation.
+            for field in ("name", "enabled", "allowed_dataset_ids", "expires_at"):
+                if getattr(current, field, None) != getattr(record, field, None):
+                    return None
+            values = {key: value for key, value in current.to_dict().items() if key in target._meta.fields}
+            values.update(changes)
+            # Single-row DataBaseModel.insert resets create_time, even when supplied.
+            target.insert_many([values]).execute()
+            if source.delete().where(identity).execute() != 1:
+                raise RuntimeError("API key changed during conversion")
+            return values
+
     @classmethod
     @DB.connection_context()
     def used(cls, token):
@@ -63,17 +89,22 @@ class APIKeyUsageService:
         used_at: datetime,
     ) -> None:
         model = cls._models[key_type]
-        update = model.update(
-            total_calls=model.total_calls + 1,
-            retrieval_calls=model.retrieval_calls + (1 if retrieval_started else 0),
-            last_used_at=used_at,
-            last_result=result.value,
-        ).where(model.token == token)
+
+        def increment(table):
+            return table.update(
+                total_calls=table.total_calls + 1,
+                retrieval_calls=table.retrieval_calls + (1 if retrieval_started else 0),
+                last_used_at=used_at,
+                last_result=result.value,
+            ).where(table.token == token).execute()
+
         # Return a connection opened by the response hook. Peewee's connection
         # context would also close a connection owned by an enclosing caller.
         db = model._meta.database
         with db.connection_context() if db.is_closed() else nullcontext():
-            update.execute()
+            if not increment(model):
+                # A request may finish after the key was moved to its new table.
+                increment(ScopedAPIToken if model is APIToken else APIToken)
 
 
 class API4ConversationService(CommonService):

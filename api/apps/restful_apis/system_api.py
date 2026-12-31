@@ -499,6 +499,12 @@ async def update_token():
             properties:
               token:
                 type: string
+              key_type:
+                type: string
+                enum: [retrieval, full_access]
+              confirm_full_access:
+                type: boolean
+                description: Required when switching from retrieval to full access. Removes expiry.
               name:
                 type: string
                 maxLength: 64
@@ -546,17 +552,36 @@ async def update_token():
         else:
             return _management_error(RetCode.NOT_FOUND, "API key not found.")
 
-        if key_type is APIKeyType.FULL_ACCESS and "expires_in_days" in req:
-            return _management_error(RetCode.BAD_REQUEST, "Full-access API keys cannot define expiry.")
-        if key_type is APIKeyType.RETRIEVAL and "allowed_dataset_ids" in req and not req["allowed_dataset_ids"]:
-            return _management_error(RetCode.BAD_REQUEST, "Retrieval API keys require at least one dataset.")
-        if "allowed_dataset_ids" in req and not _datasets_belong_to_tenant(req["allowed_dataset_ids"], tenant_id):
-            return _management_error(RetCode.BAD_REQUEST, "Every selected dataset must be valid and belong to the managed tenant.")
+        target_type = APIKeyType(req.get("key_type", key_type))
+        changing_type = target_type != key_type
+        if target_type is APIKeyType.FULL_ACCESS:
+            if "expires_in_days" in req:
+                return _management_error(RetCode.BAD_REQUEST, "Full-access API keys cannot define expiry.")
+            if changing_type and not req.get("confirm_full_access"):
+                return _management_error(RetCode.BAD_REQUEST, "Confirm the switch to full access.")
+        if changing_type or "allowed_dataset_ids" in req:
+            datasets = req.get("allowed_dataset_ids", getattr(record, "allowed_dataset_ids", None))
+            if not isinstance(datasets, list) or (not datasets and target_type is APIKeyType.RETRIEVAL):
+                return _management_error(RetCode.BAD_REQUEST, "Retrieval API keys require at least one dataset.")
+            if not datasets and changing_type and "allowed_dataset_ids" not in req:
+                return _management_error(RetCode.BAD_REQUEST, "Select a dataset scope explicitly.")
+            if not _datasets_belong_to_tenant(datasets, tenant_id):
+                return _management_error(RetCode.BAD_REQUEST, "Every selected dataset must be valid and belong to the managed tenant.")
 
         update_data = {key: req[key] for key in ("name", "allowed_dataset_ids", "enabled") if key in req}
         if "expires_in_days" in req:
             update_data["expires_at"] = _expiry_from_days(req["expires_in_days"], datetime.now(timezone.utc))
         update_data.update(update_time=current_timestamp(), update_date=datetime_format(datetime.now()))
+        if changing_type:
+            if target_type is APIKeyType.FULL_ACCESS:
+                update_data.update(beta=generate_confirmation_token().replace("ragflow-", "")[:32], is_legacy=False)
+            else:
+                update_data.setdefault("expires_at", _expiry_from_days(90, datetime.now(timezone.utc)))
+            converted = APITokenService.change_type(record, update_data)
+            if converted is None:
+                return _management_error(RetCode.CONFLICT, "API key changed. Refresh the list and try again.")
+            return get_json_result(data=_serialize_api_key(converted, target_type))
+
         service.filter_update([model.tenant_id == tenant_id, model.token == token], update_data)
 
         merged = _record_data(record)

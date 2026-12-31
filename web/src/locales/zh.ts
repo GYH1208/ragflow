@@ -1056,6 +1056,10 @@ NER：使用 spaCy NER 和基于规则的关键词提取来抽取实体和关系
       apiKeyScope: '知识库范围',
       apiKeyAllDatasets: '全部可访问的知识库',
       apiKeySelectedDatasets: '指定知识库',
+      apiKeyUpgradeTitle: '确认改为完全访问？',
+      apiKeyUpgradeMessage:
+        '“{{name}}”的密钥值保持不变，原有效期将取消。所有持有此密钥的应用和人员都将获得以下范围的读写权限，包括上传、修改和删除文档。',
+      apiKeyUpgradeConfirm: '确认提升权限',
       apiKeyFullAccessScopedHelp:
         '此密钥可读写指定知识库，包括上传文件和回写 Q&A。不能用于账号、密钥和全局资源管理。',
       apiKeyDatasetCount: '共 {{count}} 个知识库',

@@ -331,7 +331,7 @@ def test_login_required_preserves_jwt_and_full_access_execution_and_sets_key_con
     valid_access_token = "j" * 32
     jwt_user = SimpleNamespace(id="jwt-user", email="jwt@example.com", access_token=valid_access_token)
     full_user = SimpleNamespace(id="tenant-full", email="full@example.com", access_token="f" * 32)
-    full_record = SimpleNamespace(tenant_id="tenant-full", token="ragflow-full-1", enabled=True)
+    full_record = SimpleNamespace(tenant_id="tenant-full", token="ragflow-full-1", enabled=True, allowed_dataset_ids=[])
 
     def _query_user(**kwargs):
         if kwargs.get("access_token") == valid_access_token:

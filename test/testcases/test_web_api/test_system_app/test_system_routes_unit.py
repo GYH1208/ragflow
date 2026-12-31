@@ -377,7 +377,7 @@ def test_get_config_returns_register_enabled_unit(monkeypatch):
         {"name": "x" * 65, "key_type": "full_access"},
         {"name": "key", "key_type": "unknown"},
         {"name": "key", "key_type": "retrieval", "allowed_dataset_ids": []},
-        {"name": "key", "key_type": "full_access", "allowed_dataset_ids": ["dataset-1"]},
+        {"name": "key", "key_type": "full_access", "allowed_dataset_ids": [" "]},
         {"name": "key", "key_type": "full_access", "expires_in_days": None},
         {"name": "key", "key_type": "retrieval", "allowed_dataset_ids": ["dataset-1"], "expires_in_days": 31},
     ],
@@ -409,9 +409,12 @@ def test_create_api_key_request_deduplicates_retrieval_datasets_in_caller_order(
         {"name": "Renamed"},
         {"token": "   ", "name": "Renamed"},
         {"token": "key"},
-        {"token": "key", "key_type": "full_access"},
+        {"token": "key", "key_type": "unknown"},
+        {"token": "key", "key_type": None},
+        {"token": "key", "confirm_full_access": True},
+        {"token": "key", "key_type": "retrieval", "confirm_full_access": True},
         {"token": "key", "name": " "},
-        {"token": "key", "allowed_dataset_ids": []},
+        {"token": "key", "allowed_dataset_ids": None},
         {"token": "key", "expires_in_days": 12},
         {"token": "key", "enabled": "yes"},
     ],
@@ -440,7 +443,7 @@ def test_management_body_models_require_nonblank_token_and_keep_it_out_of_mutabl
         {"name": "Renamed"},
         {"token": "   ", "name": "Renamed"},
         {"token": "ragflow-secret-value"},
-        {"token": "ragflow-secret-value", "key_type": "retrieval"},
+        {"token": "ragflow-secret-value", "key_type": "invalid"},
     ):
         with pytest.raises(ValidationError):
             UpdateAPIKeyReq(**payload)
@@ -669,7 +672,7 @@ def test_unified_crud_preserves_omitted_fields_and_keeps_beta_full_access_only(m
     assert module._test_scoped_tokens == []
 
 
-def test_patch_full_access_rejects_scope_and_key_type_changes(monkeypatch):
+def test_patch_full_access_rejects_unknown_dataset_or_switch_without_retrieval_scope(monkeypatch):
     full_tokens = [
         _Record(
             tenant_id="tenant-1",

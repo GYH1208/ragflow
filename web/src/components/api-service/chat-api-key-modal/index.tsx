@@ -20,10 +20,7 @@ import { useTranslate } from '@/hooks/common-hooks';
 import { useFetchKnowledgeList } from '@/hooks/use-knowledge-request';
 import { IModalProps } from '@/interfaces/common';
 import type { IToken } from '@/interfaces/database/chat';
-import type {
-  ICreateAPIKeyRequest,
-  IUpdateAPIKeyFields,
-} from '@/interfaces/request/system';
+import type { ICreateAPIKeyRequest } from '@/interfaces/request/system';
 import { formatDate } from '@/utils/date';
 import { Pencil, Power, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -85,15 +82,7 @@ const ChatApiKeyModal = ({
 
   const submitForm = async (values: APIKeyFormValues) => {
     if (editingToken) {
-      const updateValues: IUpdateAPIKeyFields = {
-        name: values.name,
-        enabled: values.enabled,
-        allowed_dataset_ids: values.allowed_dataset_ids,
-      };
-      if (tokenType(editingToken) === 'retrieval') {
-        updateValues.expires_in_days = values.expires_in_days;
-      }
-      const succeeded = await updateToken(editingToken.token, updateValues);
+      const succeeded = await updateToken(editingToken.token, values);
       if (!succeeded) return;
     } else if (values.key_type) {
       const createValues: ICreateAPIKeyRequest = {
