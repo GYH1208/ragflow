@@ -39,8 +39,8 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-it('shows the analytics destination as active on its route', () => {
-  render(<GlobalNavbar />);
+it('shows the active analytics destination for a superuser', () => {
+  render(<GlobalNavbar isSuperuser />);
 
   expect(screen.getByRole('link', { name: 'Q&A Analytics' })).toHaveAttribute(
     'href',
@@ -52,9 +52,14 @@ it('shows the analytics destination as active on its route', () => {
   );
 });
 
-it('hides disabled workflows and retains chat navigation', () => {
-  render(<GlobalNavbar />);
+it.each([false, undefined])(
+  'hides analytics when isSuperuser is %s',
+  (isSuperuser) => {
+    render(<GlobalNavbar isSuperuser={isSuperuser} />);
 
-  expect(screen.queryByTestId('nav-agent')).not.toBeInTheDocument();
-  expect(screen.getByTestId('nav-chat')).toHaveAttribute('href', '/chats');
-});
+    expect(screen.queryByTestId('nav-chat-analytics')).not.toBeInTheDocument();
+
+    expect(screen.queryByTestId('nav-agent')).not.toBeInTheDocument();
+    expect(screen.getByTestId('nav-chat')).toHaveAttribute('href', '/chats');
+  },
+);

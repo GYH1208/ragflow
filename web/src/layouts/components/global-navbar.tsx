@@ -24,7 +24,7 @@ const PathMap = {
 const matchesPath = (pathname: string, candidate: string) =>
   pathname === candidate || pathname.startsWith(`${candidate}/`);
 
-const menuItems = [
+const allMenuItems = [
   { path: Routes.Root, name: 'header.Root', icon: LucideHouse },
   { path: Routes.Datasets, name: 'header.dataset' /* icon: Library, */ },
   {
@@ -51,8 +51,14 @@ const menuItems = [
   { path: Routes.Files, name: 'header.fileManager' /* icon: File, */ },
 ].filter(({ path }) => !agentsDisabled || path !== Routes.Agents);
 
-const GlobalNavbar = supportsCssAnchor
-  ? () => {
+const standardMenuItems = allMenuItems.filter(
+  ({ path }) => path !== Routes.ChatAnalytics,
+);
+
+type NavbarProps = { menuItems: typeof allMenuItems };
+
+const Navbar = supportsCssAnchor
+  ? ({ menuItems }: NavbarProps) => {
       const { t } = useTranslation();
       const { pathname } = useLocation();
       const navbarAnchorNamePrefix = useId().replace(/:/g, '');
@@ -71,7 +77,7 @@ const GlobalNavbar = supportsCssAnchor
 
       const hasAnyActive = useMemo(
         () => menuItems.some(({ path }) => path === activePath),
-        [activePath],
+        [activePath, menuItems],
       );
 
       return (
@@ -119,7 +125,7 @@ const GlobalNavbar = supportsCssAnchor
         </nav>
       );
     }
-  : () => {
+  : ({ menuItems }: NavbarProps) => {
       const { t } = useTranslation();
       const { pathname } = useLocation();
 
@@ -167,4 +173,14 @@ const GlobalNavbar = supportsCssAnchor
       );
     };
 
-export default GlobalNavbar;
+export default function GlobalNavbar({
+  isSuperuser,
+}: {
+  isSuperuser?: boolean;
+}) {
+  return (
+    <Navbar
+      menuItems={isSuperuser === true ? allMenuItems : standardMenuItems}
+    />
+  );
+}

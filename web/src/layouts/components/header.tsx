@@ -33,7 +33,7 @@ export function Header({
   const changeLanguage = useChangeLanguage();
 
   const {
-    data: { language = 'en', avatar, nickname },
+    data: { language = 'en', avatar, nickname, is_superuser },
   } = useFetchUserInfo();
 
   const { data: tenantData } = useListTenant();
@@ -67,7 +67,7 @@ export function Header({
         </Link>
       </div>
 
-      <GlobalNavbar />
+      <GlobalNavbar isSuperuser={is_superuser} />
 
       <div
         className="flex items-center justify-end gap-4 text-text-badge"

@@ -19,11 +19,12 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from quart import request
 
-from api.apps import current_user, login_required
+from api.apps import AUTH_JWT, current_user, login_required
 from api.db.services.chat_analytics_service import ChatAnalyticsService
 from api.db.services.mcp_analytics_service import MCPAnalyticsService
 from api.db.services.user_service import UserTenantService
 from api.utils.api_utils import (
+    build_error_result,
     get_data_error_result,
     get_json_result,
     server_error_response,
@@ -36,8 +37,11 @@ def _parse_date(value: str | None, default) -> datetime:
 
 
 @manager.route("/chat-analytics", methods=["GET"])  # noqa: F821
-@login_required
+@login_required(auth_types=[AUTH_JWT])
 async def chat_analytics():
+    if not getattr(current_user, "is_superuser", False):
+        return build_error_result(message="Only superusers can view chat analytics.")
+
     try:
         now = datetime.now(UTC)
         today = now.date()
@@ -74,7 +78,7 @@ async def chat_analytics():
 
 
 @manager.route("/mcp-analytics", methods=["GET"])  # noqa: F821
-@login_required
+@login_required(auth_types=[AUTH_JWT])
 async def mcp_analytics():
     # These counters are shared across tenants.
     if not getattr(current_user, "is_superuser", False):

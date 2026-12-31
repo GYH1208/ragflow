@@ -21,8 +21,14 @@ def _run(awaitable):
 @pytest.fixture()
 def chat_analytics_api_module(monkeypatch):
     apps_stub = ModuleType("api.apps")
-    apps_stub.current_user = SimpleNamespace(id="user-1")
-    apps_stub.login_required = lambda function: function
+    apps_stub.current_user = SimpleNamespace(id="admin", is_superuser=True)
+    apps_stub.AUTH_JWT = "JWT"
+
+    def login_required(*, auth_types):
+        assert auth_types == [apps_stub.AUTH_JWT]
+        return lambda function: function
+
+    apps_stub.login_required = login_required
     monkeypatch.setitem(sys.modules, "api.apps", apps_stub)
     module_path = Path(__file__).resolve().parents[5] / "api" / "apps" / "restful_apis" / "chat_analytics_api.py"
     spec = importlib.util.spec_from_file_location("test_chat_analytics_api_unit", module_path)
@@ -41,6 +47,20 @@ def _empty_dashboard():
         "assistants": [],
         "assistant_options": [],
     }
+
+
+@pytest.mark.parametrize("flags", [{"is_superuser": False}, {}])
+def test_chat_analytics_denies_non_admin_before_reading_data(chat_analytics_api_module, monkeypatch, flags):
+    module = chat_analytics_api_module
+    monkeypatch.setattr(module, "current_user", SimpleNamespace(id="user-1", **flags))
+    monkeypatch.setattr(module, "request", SimpleNamespace(args={}))
+    monkeypatch.setattr(module.UserTenantService, "query", lambda **kwargs: pytest.fail("Unexpected tenant lookup"))
+    monkeypatch.setattr(module.ChatAnalyticsService, "dashboard", lambda **kwargs: pytest.fail("Unexpected analytics query"))
+
+    result = _run(module.chat_analytics())
+
+    assert result["code"] == RetCode.FORBIDDEN
+    assert "data" not in result
 
 
 def test_chat_analytics_uses_current_tenant_and_defaults(chat_analytics_api_module, monkeypatch):

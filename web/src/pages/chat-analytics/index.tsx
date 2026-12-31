@@ -9,11 +9,14 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useChatAnalytics } from '@/hooks/use-chat-analytics';
+import { useFetchUserInfo } from '@/hooks/use-user-setting-request';
 import { ChatAnalyticsGranularity } from '@/interfaces/chat-analytics';
+import { Routes } from '@/routes';
 import { format, startOfDay, subDays } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { DateRange } from 'react-day-picker';
 import { useTranslation } from 'react-i18next';
+import { Navigate } from 'react-router';
 import { AssistantDonutChart } from './assistant-donut-chart';
 import { McpDashboard } from './mcp-dashboard';
 import { SummaryCards } from './summary-cards';
@@ -22,6 +25,15 @@ import { TrendChart } from './trend-chart';
 const allAssistantsValue = '__all__';
 
 export default function ChatAnalyticsPage() {
+  const { data: user, loading } = useFetchUserInfo();
+
+  if (loading && user?.is_superuser === undefined) return null;
+  if (user?.is_superuser !== true) return <Navigate to={Routes.Root} replace />;
+
+  return <ChatAnalyticsDashboard />;
+}
+
+function ChatAnalyticsDashboard() {
   const { t } = useTranslation();
   const defaultRange = useMemo(() => {
     const today = startOfDay(new Date());

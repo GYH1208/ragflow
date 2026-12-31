@@ -10,7 +10,13 @@ jest.mock('@/hooks/use-chat-analytics', () => ({
   useChatAnalytics: jest.fn(),
   useMcpAnalytics: jest.fn(),
 }));
+const mockUserInfo = jest.fn();
+jest.mock('@/hooks/use-user-setting-request', () => ({
+  useFetchUserInfo: () => mockUserInfo(),
+}));
+jest.mock('@/routes', () => ({ Routes: { Root: '/' } }));
 jest.mock('react-router', () => ({
+  Navigate: ({ to }: { to: string }) => <div data-testid="redirect">{to}</div>,
   Link: ({ children }: { children: any }) => <>{children}</>,
 }));
 jest.mock('react-i18next', () => ({
@@ -101,6 +107,11 @@ const fixture = {
 const renderDashboard = () => render(<ChatAnalyticsPage />);
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  mockUserInfo.mockReturnValue({
+    data: { is_superuser: true },
+    loading: false,
+  });
   refetch.mockReset();
   mcpRefetch.mockReset();
   mockUseMcpAnalytics.mockReturnValue({
@@ -116,6 +127,30 @@ beforeEach(() => {
     refetch,
   });
 });
+
+it('waits for user permissions before loading analytics', () => {
+  mockUserInfo.mockReturnValue({ data: {}, loading: true });
+  const { container } = renderDashboard();
+
+  expect(container).toBeEmptyDOMElement();
+  expect(mockUseChatAnalytics).not.toHaveBeenCalled();
+  expect(mockUseMcpAnalytics).not.toHaveBeenCalled();
+});
+
+it.each([false, undefined])(
+  'redirects direct visits when is_superuser is %s',
+  (isSuperuser) => {
+    mockUserInfo.mockReturnValue({
+      data: { is_superuser: isSuperuser },
+      loading: false,
+    });
+    renderDashboard();
+
+    expect(screen.getByTestId('redirect')).toHaveTextContent('/');
+    expect(mockUseChatAnalytics).not.toHaveBeenCalled();
+    expect(mockUseMcpAnalytics).not.toHaveBeenCalled();
+  },
+);
 
 it('shows real cumulative MCP statistics in a separate tab and refreshes them', async () => {
   const user = userEvent.setup();
@@ -178,7 +213,7 @@ it('shows a real zero-data state', async () => {
   expect(screen.getByText('暂无 MCP 调用记录')).toBeInTheDocument();
 });
 
-it('does not show global statistics to an ordinary user', async () => {
+it('hides global statistics if the MCP endpoint denies access', async () => {
   mockUseMcpAnalytics.mockReturnValue({
     data: { authorized: false },
     loading: false,
