@@ -147,7 +147,6 @@ def expand_workbuddy_parents(kbs, chunks):
         except NotFound:
             output.extend(children)
             continue
-        score = sum(float(child["similarity"]) for child in children) / len(children)
         merged = {
             **children[0],
             "chunk_id": parent_id,
@@ -159,9 +158,7 @@ def expand_workbuddy_parents(kbs, chunks):
             "important_kwd": [word for child in children for word in child.get("important_kwd", [])],
             "image_id": parent.get("img_id", ""),
             "positions": parent.get("position_int", []),
-            "similarity": score,
-            "vector_similarity": score,
-            "term_similarity": score,
+            **search.parent_chunk_scores(children),
         }
         merged.pop("mom_id", None)
         output.append(merged)

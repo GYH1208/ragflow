@@ -71,12 +71,17 @@ async def test_deleting_dataset_preserves_other_same_named_folders(monkeypatch):
         database.close()
 
 
+def load_parent_expansion():
+    ns = {"defaultdict": defaultdict, "logging": logging, "index_name": lambda value: value, "np": SimpleNamespace(mean=lambda values: sum(values) / len(values))}
+    load_definition("rag/nlp/search.py", "parent_chunk_scores", ns)
+    return load_definition("rag/nlp/search.py", "retrieval_by_children", ns, parent="Dealer")
+
+
 @pytest.mark.parametrize("parent_dataset,parent_doc", [("excluded", "doc"), (["allowed", "excluded"], "doc"), ("allowed", "other-doc"), (None, "doc")])
 def test_parent_expansion_rejects_mismatched_storage_binding(parent_dataset, parent_doc):
     child = {"chunk_id": "child", "mom_id": "parent", "kb_id": "allowed", "doc_id": "doc", "content_ltks": "safe", "content_with_weight": "safe", "similarity": 0.8}
     parent = {"kb_id": parent_dataset, "doc_id": parent_doc, "content_with_weight": "excluded content", "docnm_kwd": "excluded name"}
-    ns = {"defaultdict": defaultdict, "logging": logging, "index_name": lambda value: value, "np": SimpleNamespace(mean=lambda values: sum(values) / len(values))}
-    expand = load_definition("rag/nlp/search.py", "retrieval_by_children", ns, parent="Dealer")
+    expand = load_parent_expansion()
     dealer = SimpleNamespace(dataStore=SimpleNamespace(get=lambda *args: parent))
     assert expand(dealer, [child.copy()], ["owner"]) == [child]
 
@@ -84,11 +89,12 @@ def test_parent_expansion_rejects_mismatched_storage_binding(parent_dataset, par
 def test_parent_expansion_preserves_valid_same_document_parent():
     child = {"chunk_id": "child", "mom_id": "parent", "kb_id": "allowed", "doc_id": "doc", "content_ltks": "safe", "similarity": 0.8}
     parent = {"kb_id": ["allowed"], "doc_id": "doc", "content_with_weight": "complete answer"}
-    ns = {"defaultdict": defaultdict, "logging": logging, "index_name": lambda value: value, "np": SimpleNamespace(mean=lambda values: sum(values) / len(values))}
-    expand = load_definition("rag/nlp/search.py", "retrieval_by_children", ns, parent="Dealer")
+    expand = load_parent_expansion()
     dealer = SimpleNamespace(dataStore=SimpleNamespace(get=lambda *args: parent))
     result = expand(dealer, [child], ["owner"])
     assert len(result) == 1 and result[0]["chunk_id"] == "parent"
     assert result[0]["content_with_weight"] == "complete answer"
+    assert result[0]["similarity"] == 0.8
+    assert result[0]["vector_similarity"] == result[0]["term_similarity"] == 0.0
     other_child = {**child, "chunk_id": "another-child", "doc_id": "other-doc"}
     assert expand(dealer, [child.copy(), other_child.copy()], ["owner"]) == [child, other_child]

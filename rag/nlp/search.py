@@ -34,6 +34,15 @@ from common.misc_utils import thread_pool_exec
 def index_name(uid): return f"ragflow_{uid}"
 
 
+def parent_chunk_scores(children: list[dict]) -> dict[str, float]:
+    """Average each signal separately. With reranking, vector_similarity holds the model score."""
+    scores = {"similarity": float(np.mean([child["similarity"] for child in children]))}
+    for key in ("vector_similarity", "term_similarity"):
+        values = [child[key] for child in children if child.get(key) is not None]
+        scores[key] = float(np.mean(values)) if values else 0.0
+    return scores
+
+
 class Dealer:
     def __init__(self, dataStore: DocStoreConnection):
         self.qryr = query.FulltextQueryer()
@@ -987,9 +996,7 @@ class Dealer:
                 "kb_id": chunk["kb_id"],
                 "important_kwd": [kwd for ck in cks for kwd in ck.get("important_kwd", [])],
                 "image_id": chunk.get("img_id", ""),
-                "similarity": np.mean([ck["similarity"] for ck in cks]),
-                "vector_similarity": np.mean([ck["similarity"] for ck in cks]),
-                "term_similarity": np.mean([ck["similarity"] for ck in cks]),
+                **parent_chunk_scores(cks),
                 "vector": [0.0] * vector_size,
                 "positions": chunk.get("position_int", []),
                 "doc_type_kwd": chunk.get("doc_type_kwd", "")
